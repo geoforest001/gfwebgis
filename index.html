@@ -153,6 +153,9 @@ pre.result { margin: 0; font: 12px/1.45 var(--mono); white-space: pre-wrap; colo
 #file-list .legend span, #ext-list .legend span { display: inline-flex; align-items: center; gap: 4px; }
 #file-list .legend i, #ext-list .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 #files-msg:empty, #ext-msg:empty { display: none; }
+.drag { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: var(--muted); font-size: 15px; line-height: 1; padding: 0 2px; flex: none; }
+.drag:active { cursor: grabbing; }
+#file-list li.dragging, #ext-list li.dragging { opacity: .6; outline: 2px dashed var(--accent); outline-offset: -1px; }
 .maplibregl-popup-content table.fp { border-collapse: collapse; margin: 2px 0; }
 .maplibregl-popup-content table.fp th { text-align: left; color: #5f6b66; font-weight: normal; padding: 0 8px 0 0; vertical-align: top; white-space: nowrap; }
 .maplibregl-popup-content table.fp td { padding: 0; word-break: break-all; }
@@ -316,6 +319,7 @@ body.panel-closed #toggle { display: block; }
     <summary>外部データ</summary>
     <div class="sec">
       <ul id="ext-list" class="file-list"></ul>
+      <div class="hint">≡ をドラッグすると重ね順を変えられます（上にあるものほど地図の上に表示。並びはこのブラウザに保存）。</div>
       <pre id="ext-msg" class="result hint"></pre>
     </div>
   </details>
@@ -329,6 +333,7 @@ body.panel-closed #toggle { display: block; }
       <div class="hint">読み込んだファイルはサーバーに送信されず、このブラウザの中だけで処理されます。</div>
       <div class="inline"><button id="btn-file-notes" type="button">注意事項</button></div>
       <ul id="file-list"></ul>
+      <div class="hint">≡ をドラッグすると重ね順を変えられます（上にあるものほど地図の上に表示）。</div>
       <pre id="files-msg" class="result hint"></pre>
     </div>
   </details>
@@ -716,7 +721,7 @@ const DEFAULTS = {
   road_k0: true, road_k1: true, road_k2: true, road_k3: true,   // 道路・庭園路・徒歩道・石段
 };
 const ROAD_KEYS = Object.keys(DEFAULTS).filter((k) => k.startsWith('road_') || k === 'show_road');
-const STORE_KEY = 'shc_web_params_v2';
+const STORE_KEY = 'gfwebgis_params_v1';   // 設定の保存名（同じドメインの SHC ビューアと分ける）
 const BAR_MAX = 0.06, BAR_MAX_LIMIT = 1, BAR_STEP = 0.0001;   // 配色スライドバーの上限（既定・変更時の最大）と刻み
 const barMax = (P) => (P.bar_custom ? P.bar_max : BAR_MAX);
 const COLOR_KEYS = ['vmin', 'vmax', 'mid_pos', 'thr_low', 'thr_high'];
@@ -3375,7 +3380,8 @@ function addVectorLayer(name, fc) {
               hasLine: fc.features.some((f) => /LineString$/.test(f.geometry?.type || '')),
               hasPoly: fc.features.some((f) => /Polygon$/.test(f.geometry?.type || '')) };
   L.style.casing = L.hasLine;                 // 線を含むファイルは縁取りありで始める
-  userLayers.push(L);
+  userLayers.unshift(L);                       // 新しいデータは一覧の一番上（地図でも一番上）
+  restackUserLayers();
   applyVectorStyle(L);
   return L;
 }
@@ -3407,10 +3413,13 @@ function addRasterLayer(name, r) {
   const id = `user-${++userSeq}`;
   map.addSource(id, { type: 'image', url: r.url, coordinates: r.coordinates });
   // 画像は読み込んだ点・線・面の下に置く（図形が隠れないように）
-  map.addLayer({ id: `${id}-img`, type: 'raster', source: id, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, firstUserLayer() || beforeIdFor('#user'));
+  map.addLayer({ id: `${id}-img`, type: 'raster', source: id, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, beforeIdFor('#user'));
   const L = { id, name, kind: 'raster', color: '#888', layerIds: [`${id}-img`], bbox: r.bbox, visible: true, info: r.info, url: r.url,
               coordinates: r.coordinates, gray: r.gray, regray: r.regray, style: { opacity: 85 } };
-  userLayers.push(L);
+  // 画像は点・線・面の下に入れる（図形が隠れないように）: 一覧で最初の画像の位置、無ければ一番下
+  const at = userLayers.findIndex((u) => u.kind === 'raster');
+  userLayers.splice(at < 0 ? userLayers.length : at, 0, L);
+  restackUserLayers();
   return L;
 }
 /** 線データの「地理院の道路の重なる区間を隠す」を反映する（表示中でチェックありのときだけ） */
@@ -3527,12 +3536,58 @@ function bindSettings(L, box, li) {
     el.addEventListener(el.tagName === 'BUTTON' ? 'click' : (el.type === 'range' || el.type === 'color' ? 'input' : 'change'), onChange);
   });
 }
+/* ── 一覧のドラッグによる並べ替え（マウス・タッチ共通。≡ のつまみをつかんで動かす） ── */
+function makeSortable(ul, onDone) {
+  let drag = null;
+  ul.addEventListener('click', (e) => { if (e.target.closest('.drag')) e.preventDefault(); });   // つまみを押してもチェックは切り替えない
+  ul.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest('.drag');
+    if (!h || !ul.contains(h) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    drag = { li: h.closest('li'), id: e.pointerId, moved: false };
+    h.setPointerCapture(e.pointerId);
+    drag.li.classList.add('dragging');
+  });
+  ul.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    let before = null;
+    for (const x of ul.children) {
+      if (x === drag.li) continue;
+      const r = x.getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) { before = x; break; }
+    }
+    if (before !== drag.li.nextSibling && before !== drag.li) { ul.insertBefore(drag.li, before); drag.moved = true; }
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.li.classList.remove('dragging');
+    const moved = drag.moved;
+    drag = null;
+    if (moved) onDone([...ul.children].map((x) => x.dataset.key));
+  };
+  ul.addEventListener('pointerup', end);
+  ul.addEventListener('pointercancel', end);
+}
+/** 配列を keys（id の並び）の順に並べ替える */
+function reorderByKeys(arr, keys) {
+  const pos = new Map(keys.map((k, i) => [k, i]));
+  arr.sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
+}
+/** 読み込んだファイルの重ね順を一覧の順（上ほど上）にそろえる */
+function restackUserLayers() {
+  for (let i = userLayers.length - 1; i >= 0; i--) {
+    for (const lid of userLayers[i].layerIds) if (map.getLayer(lid)) map.moveLayer(lid, beforeIdFor('#user'));
+  }
+}
+makeSortable($('file-list'), (keys) => { reorderByKeys(userLayers, keys); restackUserLayers(); });
+
 function renderFileList() {
   const ul = $('file-list');
   ul.innerHTML = '';
   for (const L of userLayers) {
     const li = document.createElement('li');
-    li.innerHTML = `<label class="check" title="${escHtml(L.name)}"><input type="checkbox" ${L.visible ? 'checked' : ''}>`
+    li.dataset.key = L.id;
+    li.innerHTML = `<label class="check" title="${escHtml(L.name)}"><span class="drag" title="ドラッグで並べ替え">≡</span><input type="checkbox" ${L.visible ? 'checked' : ''}>`
       + `<span class="swatch" style="background:${L.kind === 'vector' ? L.style.color : L.color}${L.kind === 'photos' ? ';border-radius:50%' : ''}"></span><span class="fname">${escHtml(L.name)}</span></label>`
       + `<span class="fbtns"><button type="button" data-act="set">設定</button><button type="button" data-act="zoom">移動</button><button type="button" data-act="del" aria-label="削除">×</button></span>`
       + `<span class="finfo">${escHtml(L.info)}</span>`
@@ -3590,7 +3645,7 @@ function setPhotoSize(px) {
 function addPhotos(items) {
   if (!photoGroup) {
     photoGroup = { id: 'photos', name: '写真', kind: 'photos', color: '#444', layerIds: [], items: [], visible: true, style: { size: 48 } };
-    userLayers.push(photoGroup);
+    userLayers.unshift(photoGroup);
   }
   for (const it of items) {
     const el = document.createElement('div');
@@ -3760,6 +3815,18 @@ function featurePopupHtml(point) {
  * ベクタ（MVT）かラスタかは PMTiles のヘッダで判定し、ベクタは中のレイヤをすべて表示する。
  * ════════════════════════════════════════════════════════════════════════ */
 const EXT_BASE = 'data/';
+const EXT_ORDER_KEY = 'gfwebgis_ext_order_v1';   // 外部データの並び（file 名の配列）をブラウザに保存する名前
+function loadExtOrder() {
+  try { const a = JSON.parse(localStorage.getItem(EXT_ORDER_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; }
+  catch (e) { return []; }
+}
+function saveExtOrder() { try { localStorage.setItem(EXT_ORDER_KEY, JSON.stringify(extItems.map((E) => E.file))); } catch (e) { /* 保存できない環境 */ } }
+/** 外部データの重ね順を一覧の順（上ほど上）にそろえる */
+function restackExt() {
+  for (let i = extItems.length - 1; i >= 0; i--) {
+    for (const lid of extItems[i].layerIds) if (map.getLayer(lid)) map.moveLayer(lid, beforeIdFor('#ext'));
+  }
+}
 const extItems = [];                         // { id, name, file, url, attribution, color, style, visible, kind, layerIds, pickIds, bbox, info }
 const mapLoaded = new Promise((r) => { if (map.loaded()) r(); else map.once('load', r); });
 
@@ -3773,9 +3840,13 @@ async function loadExtList() {
     list.filter((x) => x && typeof x.file === 'string').forEach((x, i) => {
       const url = new URL(EXT_BASE + x.file, location.href).href;
       extItems.push({ id: `ext-${i}`, name: String(x.name || x.file), file: x.file, url, attribution: typeof x.attribution === 'string' ? x.attribution : '', color: catColor(i),
-                      style: { color: catColor(i), width: 2, opacity: 100 }, visible: false, kind: null,
+                      style: { color: catColor(i), width: 4, opacity: 100, casing: true, casingColor: '#ffffff', casingWidth: 1, casingOpa: 80 }, visible: false, kind: null,
                       layerIds: [], pickIds: [], bbox: null, info: '未読み込み' });
     });
+    // 保存した並びに合わせる（保存に無いデータは list.json の順で後ろに）
+    const saved = loadExtOrder(), rank = (E, i) => (saved.includes(E.file) ? saved.indexOf(E.file) : saved.length + i);
+    const idx = new Map(extItems.map((E, i) => [E, i]));
+    extItems.sort((a, b) => rank(a, idx.get(a)) - rank(b, idx.get(b)));
     msg.textContent = extItems.length ? '' : '外部データはありません。';
   } catch (e) {
     msg.textContent = `外部データの一覧（${EXT_BASE}list.json）を読み込めません（${e.message || e}）`
@@ -3810,13 +3881,16 @@ async function loadExtItem(E) {
     vl.forEach((sl, k) => {
       const base = { source: E.id, 'source-layer': sl };
       map.addLayer({ id: `${E.id}-fill-${k}`, type: 'fill', ...base, filter: geom(['Polygon', 'MultiPolygon']), paint: {} }, before);
+      // 縁取り（線・面の輪郭の下に少し太い線）
+      map.addLayer({ id: `${E.id}-case-${k}`, type: 'line', ...base, filter: geom(['Polygon', 'MultiPolygon', 'LineString', 'MultiLineString']),
+                     layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: {} }, before);
       map.addLayer({ id: `${E.id}-line-${k}`, type: 'line', ...base, filter: geom(['Polygon', 'MultiPolygon', 'LineString', 'MultiLineString']),
                      layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: {} }, before);
       map.addLayer({ id: `${E.id}-point-${k}`, type: 'circle', ...base, filter: geom(['Point', 'MultiPoint']),
                      paint: { 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, before);
-      E.layerIds.push(`${E.id}-fill-${k}`, `${E.id}-line-${k}`, `${E.id}-point-${k}`);
+      E.layerIds.push(`${E.id}-fill-${k}`, `${E.id}-case-${k}`, `${E.id}-line-${k}`, `${E.id}-point-${k}`);
     });
-    E.pickIds = [...E.layerIds];
+    E.pickIds = E.layerIds.filter((lid) => !lid.includes('-case-'));   // クリックの判定に縁取りは使わない
     E.kind = 'vector';
     E.info = `ベクタ・ZL${h.minZoom}〜${h.maxZoom}・レイヤ ${vl.join('、')}`;
   } else {
@@ -3826,14 +3900,19 @@ async function loadExtItem(E) {
     E.kind = 'raster';
     E.info = `ラスタ（${type}）・ZL${h.minZoom}〜${h.maxZoom}`;
   }
+  restackExt();
   applyExtStyle(E);
 }
 function applyExtStyle(E) {
   const st = E.style, vis = E.visible ? 'visible' : 'none', a = st.opacity / 100;
   for (const lid of E.layerIds) {
     if (!map.getLayer(lid)) continue;
-    map.setLayoutProperty(lid, 'visibility', vis);
-    if (lid.includes('-fill-')) { map.setPaintProperty(lid, 'fill-color', st.color); map.setPaintProperty(lid, 'fill-opacity', 0.15 * a); }
+    map.setLayoutProperty(lid, 'visibility', lid.includes('-case-') && !st.casing ? 'none' : vis);
+    if (lid.includes('-case-')) {
+      map.setPaintProperty(lid, 'line-color', st.casingColor);
+      map.setPaintProperty(lid, 'line-width', st.width + 2 * st.casingWidth);   // 線より左右 casingWidth px ずつ太い
+      map.setPaintProperty(lid, 'line-opacity', st.casingOpa / 100 * a);
+    } else if (lid.includes('-fill-')) { map.setPaintProperty(lid, 'fill-color', st.color); map.setPaintProperty(lid, 'fill-opacity', 0.15 * a); }
     else if (lid.includes('-line-')) { map.setPaintProperty(lid, 'line-color', st.color); map.setPaintProperty(lid, 'line-width', st.width); map.setPaintProperty(lid, 'line-opacity', a); }
     else if (lid.includes('-point-')) { map.setPaintProperty(lid, 'circle-color', st.color); map.setPaintProperty(lid, 'circle-radius', st.width + 2); map.setPaintProperty(lid, 'circle-opacity', a); }
     else map.setPaintProperty(lid, 'raster-opacity', a);
@@ -3844,7 +3923,11 @@ function extSettingsHtml(E) {
   let h = '';
   if (E.kind !== 'raster') {
     h += `<div class="srow"><span>色</span><input type="color" data-k="color" value="${st.color}"></div>`
-      + `<div class="srow"><span>線の太さ</span><input type="range" min="0.5" max="8" step="0.5" data-k="width" value="${st.width}"><span class="sval">${st.width}px</span></div>`;
+      + `<div class="srow"><span>線の太さ</span><input type="range" min="0.5" max="8" step="0.5" data-k="width" value="${st.width}"><span class="sval">${st.width}px</span></div>`
+      + `<div class="srow"><span>縁取り</span><span class="inline"><label class="check"><input type="checkbox" data-k="casing" ${st.casing ? 'checked' : ''}>表示</label>`
+      + `<input type="color" data-k="casingColor" value="${st.casingColor}" ${st.casing ? '' : 'disabled'}></span></div>`
+      + `<div class="srow"><span>縁取りの太さ</span><input type="range" min="0.5" max="4" step="0.5" data-k="casingWidth" value="${st.casingWidth}" ${st.casing ? '' : 'disabled'}><span class="sval">左右 ${st.casingWidth}px</span></div>`
+      + `<div class="srow"><span>縁取りの不透明度</span><input type="range" min="0" max="100" step="5" data-k="casingOpa" value="${st.casingOpa}" ${st.casing ? '' : 'disabled'}><span class="sval">${st.casingOpa}%</span></div>`;
   }
   h += `<div class="srow"><span>不透明度</span><input type="range" min="0" max="100" step="5" data-k="opacity" value="${st.opacity}"><span class="sval">${st.opacity}%</span></div>`;
   return h;
@@ -3854,18 +3937,26 @@ function renderExtList() {
   ul.innerHTML = '';
   for (const E of extItems) {
     const li = document.createElement('li');
-    li.innerHTML = `<label class="check" title="${escHtml(E.name)}（${escHtml(E.file)}）"><input type="checkbox" ${E.visible ? 'checked' : ''}>`
+    li.dataset.key = E.id;
+    li.innerHTML = `<label class="check" title="${escHtml(E.name)}（${escHtml(E.file)}）"><span class="drag" title="ドラッグで並べ替え">≡</span><input type="checkbox" ${E.visible ? 'checked' : ''}>`
       + `<span class="swatch" style="background:${E.style.color}"></span><span class="fname">${escHtml(E.name)}</span></label>`
       + `<span class="fbtns"><button type="button" data-act="set">設定</button><button type="button" data-act="zoom">移動</button></span>`
       + `<span class="finfo">${escHtml(E.info)}</span><div class="fset" ${E.open ? '' : 'hidden'}></div>`;
     const box = li.querySelector('.fset'), chk = li.querySelector('input'), info = li.querySelector('.finfo');
     const fill = () => {
       box.innerHTML = extSettingsHtml(E);
-      box.querySelectorAll('[data-k]').forEach((el) => el.addEventListener('input', () => {
+      box.querySelectorAll('[data-k]').forEach((el) => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
         const k = el.dataset.k;
-        E.style[k] = k === 'color' ? el.value : +el.value;
-        if (k === 'color') li.querySelector('.swatch').style.background = el.value;
-        else el.nextElementSibling.textContent = k === 'width' ? `${el.value}px` : `${el.value}%`;
+        if (k === 'casing') {
+          E.style.casing = el.checked;
+          for (const q of ['casingColor', 'casingWidth', 'casingOpa']) box.querySelector(`[data-k=${q}]`).disabled = !el.checked;
+        } else if (k === 'color' || k === 'casingColor') {
+          E.style[k] = el.value;
+          if (k === 'color') li.querySelector('.swatch').style.background = el.value;
+        } else {
+          E.style[k] = +el.value;
+          el.nextElementSibling.textContent = k === 'width' ? `${el.value}px` : k === 'casingWidth' ? `左右 ${el.value}px` : `${el.value}%`;
+        }
         applyExtStyle(E);
       }));
     };
@@ -3893,6 +3984,7 @@ function renderExtList() {
     ul.appendChild(li);
   }
 }
+makeSortable($('ext-list'), (keys) => { reorderByKeys(extItems, keys); saveExtOrder(); restackExt(); });
 loadExtList();
 
 initGpu();
