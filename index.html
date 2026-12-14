@@ -190,6 +190,7 @@ pre.result { margin: 0; font: 12px/1.45 var(--mono); white-space: pre-wrap; colo
 #info-body .ext-info .fp-name { margin: 0; }
 #info-body .ext-info .hint { margin-top: 2px; }
 .info-btn { margin-left: auto; margin-right: 6px; border: none; background: none; padding: 0 4px; font-size: 15px; line-height: 1.2; color: var(--accent); cursor: pointer; }
+#ext-list .fbtns .info-btn { margin: 0; padding: 2px 4px; }
 .info-btn:hover { background: var(--bg); border-radius: 4px; }
 #crs-dlg { width: min(460px, calc(100vw - 32px)); padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--panel); color: var(--fg); font: 13px/1.5 var(--font); box-shadow: 0 8px 30px rgba(0,0,0,.3); }
@@ -325,7 +326,7 @@ body.panel-closed #toggle { display: block; }
   </details>
 
   <details>
-    <summary><span>外部データ</span><button type="button" class="info-btn" data-info="ext" aria-label="外部データの説明" title="説明">ⓘ</button></summary>
+    <summary>外部データ</summary>
     <div class="sec">
       <ul id="ext-list" class="file-list"></ul>
       <div class="hint">≡ をドラッグすると重ね順を変えられます（上にあるものほど地図の上に表示。並びはこのブラウザに保存）。</div>
@@ -3852,7 +3853,7 @@ async function loadExtList() {
     if (!Array.isArray(list)) throw new Error('一覧の形式が違います');
     list.filter((x) => x && typeof x.file === 'string').forEach((x, i) => {
       const url = new URL(EXT_BASE + x.file, location.href).href;
-      extItems.push({ id: `ext-${i}`, name: String(x.name || x.file), file: x.file, url, attribution: typeof x.attribution === 'string' ? x.attribution : '', description: typeof x.description === 'string' ? x.description : '', color: catColor(i),
+      extItems.push({ id: `ext-${i}`, name: String(x.name || x.file), file: x.file, url, attribution: typeof x.attribution === 'string' ? x.attribution : '', description: typeof x.description === 'string' || Array.isArray(x.description) ? x.description : '', color: catColor(i),
                       style: { color: catColor(i), width: 4, opacity: 100, casing: true, casingColor: '#ffffff', casingWidth: 1, casingOpa: 80 }, visible: false, kind: null,
                       layerIds: [], pickIds: [], bbox: null, info: '未読み込み' });
     });
@@ -3953,7 +3954,7 @@ function renderExtList() {
     li.dataset.key = E.id;
     li.innerHTML = `<label class="check" title="${escHtml(E.name)}（${escHtml(E.file)}）"><span class="drag" title="ドラッグで並べ替え">≡</span><input type="checkbox" ${E.visible ? 'checked' : ''}>`
       + `<span class="swatch" style="background:${E.style.color}"></span><span class="fname">${escHtml(E.name)}</span></label>`
-      + `<span class="fbtns"><button type="button" data-act="set">設定</button><button type="button" data-act="zoom">移動</button></span>`
+      + `<span class="fbtns"><button type="button" data-act="info" class="info-btn" aria-label="${escHtml(E.name)}の説明" title="説明">ⓘ</button><button type="button" data-act="set">設定</button><button type="button" data-act="zoom">移動</button></span>`
       + `<span class="finfo">${escHtml(E.info)}</span><div class="fset" ${E.open ? '' : 'hidden'}></div>`;
     const box = li.querySelector('.fset'), chk = li.querySelector('input'), info = li.querySelector('.finfo');
     const fill = () => {
@@ -3987,6 +3988,7 @@ function renderExtList() {
       applyExtStyle(E);
     });
     li.querySelector('[data-act=set]').addEventListener('click', () => { E.open = !E.open; box.hidden = !E.open; if (E.open) fill(); });
+    li.querySelector('[data-act=info]').addEventListener('click', () => showExtInfo(E));
     li.querySelector('[data-act=zoom]').addEventListener('click', async () => {
       if (!E.bbox) {                         // まだ読み込んでいなければ範囲だけ読む
         try { const lib = await loadLib('pmtiles'); const h = await new lib.PMTiles(E.url).getHeader(); E.bbox = [h.minLon, h.minLat, h.maxLon, h.maxLat]; }
@@ -4022,6 +4024,18 @@ function infoHtml(d) {
     if (sec.extList) h += '<div data-ext-list></div>';
   }
   return h;
+}
+/** 外部データ1件の説明（list.json の name・description・attribution と、読み込み済みならデータの情報） */
+function showExtInfo(E) {
+  const dlg = $('info-dlg'), body = $('info-body');
+  $('info-dlg-title').textContent = E.name;
+  body.innerHTML = (E.description ? infoParas(E.description) : '<p class="hint">説明はありません。</p>')
+    + `<h2>出典</h2><p>${E.attribution || '（記載なし）'}</p>`
+    + `<h2>データの情報</h2><p>${escHtml(E.kind ? E.info : '未読み込み（チェックを入れると表示します）')}</p>`
+    + `<p class="hint">ファイル：${escHtml(E.file)}</p>`;
+  for (const a of body.querySelectorAll('a[href]')) { a.target = '_blank'; a.rel = 'noopener'; }
+  if (!dlg.open) dlg.showModal();
+  body.scrollTop = 0;
 }
 async function showInfo(key) {
   const dlg = $('info-dlg'), body = $('info-body');
