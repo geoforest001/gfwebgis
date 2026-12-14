@@ -1,0 +1,8 @@
+[
+  { "file": "ina_rindo_ai.pmtiles", "name": "伊那市林道(AI判読)",
+    "attribution": "Geo･Forest Co., Ltd. | <a href=\"https://maps.qchizu.xyz/\" target=\"_blank\" rel=\"noopener\">全国Q地図</a>（Q地図タイル（測量法に基づく国土地理院長承認（使用）R8JHs274））を加工して作成" },
+  { "file": "ina_rindo_ai_fixed.pmtiles", "name": "伊那市林道(AI判読+修正)",
+    "attribution": "Geo･Forest Co., Ltd. | <a href=\"https://maps.qchizu.xyz/\" target=\"_blank\" rel=\"noopener\">全国Q地図</a>（Q地図タイル（測量法に基づく国土地理院長承認（使用）R8JHs274））を加工して作成" },
+  { "file": "nagano_rindo.pmtiles", "name": "長野県林道路網",
+    "attribution": "「長野県の林道路網（2022〜2026年度）」（<a href=\"https://www.geospatial.jp/ckan/organization/nagano-rinsei\" target=\"_blank\" rel=\"noopener\">長野県</a>、<a href=\"https://creativecommons.org/licenses/by/4.0/deed.ja\" target=\"_blank\" rel=\"noopener\">クリエイティブ・コモンズ・ライセンス表示4.0国際</a>）を改変して作成" }
+]
