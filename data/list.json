@@ -16,5 +16,83 @@
     "name": "長野県林道路網",
     "description": "長野県林務部が G空間情報センターで公開している林道路網データ（2022〜2026年度）を、地図で表示するために PMTiles 形式に変換したものです。実測によるものではなく、証明に使えるものではありません。",
     "attribution": "「長野県の林道路網（2022〜2026年度）」（<a href=\"https://www.geospatial.jp/ckan/organization/nagano-rinsei\" target=\"_blank\" rel=\"noopener\">長野県</a>、<a href=\"https://creativecommons.org/licenses/by/4.0/deed.ja\" target=\"_blank\" rel=\"noopener\">クリエイティブ・コモンズ・ライセンス表示4.0国際</a>）を改変して作成"
+  },
+  {
+    "file": "ina_morido_ai.pmtiles",
+    "name": "伊那市盛土(AI判読)",
+    "description": "伊那市内の盛土と考えられる範囲を、Q地図の 1m 標高データから作成した CS立体図を AI で判読して作成した面データです。判読の誤りや見落としを含む場合があります。",
+    "attribution": "Geo･Forest Co., Ltd. | <a href=\"https://maps.qchizu.xyz/\" target=\"_blank\" rel=\"noopener\">全国Q地図</a>（Q地図タイル（測量法に基づく国土地理院長承認（使用）R8JHs274））を加工して作成",
+    "style": {
+      "color": "#ebff00",
+      "width": 1.5,
+      "casing": false,
+      "fill": "hatch",
+      "fillOpacity": 100,
+      "hatchSpacing": 1,
+      "hatchWidth": 0.3
+    }
+  },
+  {
+    "file": "ina_valley.pmtiles",
+    "name": "伊那市谷線",
+    "description": "Q地図の 1m 標高データから作成した、伊那市内の谷線（水の集まる線）のデータです。ストレーラー次数（strahler：上流の小さな谷ほど小さく、合流するごとに大きくなる値）で色と太さを分けて表示しています。",
+    "attribution": "Geo･Forest Co., Ltd. | <a href=\"https://maps.qchizu.xyz/\" target=\"_blank\" rel=\"noopener\">全国Q地図</a>（Q地図タイル（測量法に基づく国土地理院長承認（使用）R8JHs274））を加工して作成",
+    "style": {
+      "casing": false,
+      "graduated": {
+        "field": "strahler",
+        "classes": [
+          {
+            "min": 0.5,
+            "max": 1.5,
+            "label": "1",
+            "color": "#9ecae1",
+            "widthMm": 0.26
+          },
+          {
+            "min": 1.5,
+            "max": 2.5,
+            "label": "2",
+            "color": "#6baed6",
+            "widthMm": 0.46
+          },
+          {
+            "min": 2.5,
+            "max": 3.5,
+            "label": "3",
+            "color": "#4292c6",
+            "widthMm": 0.66
+          },
+          {
+            "min": 3.5,
+            "max": 4.5,
+            "label": "4",
+            "color": "#2171b5",
+            "widthMm": 0.86
+          },
+          {
+            "min": 4.5,
+            "max": 5.5,
+            "label": "5",
+            "color": "#08519c",
+            "widthMm": 1.06
+          },
+          {
+            "min": 5.5,
+            "max": 6.5,
+            "label": "6",
+            "color": "#08306b",
+            "widthMm": 1.26
+          },
+          {
+            "min": 6.5,
+            "max": 107.5,
+            "label": "7 以上",
+            "color": "#042050",
+            "widthMm": 1.46
+          }
+        ]
+      }
+    }
   }
 ]

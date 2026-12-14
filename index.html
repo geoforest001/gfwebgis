@@ -136,14 +136,16 @@ pre.result { margin: 0; font: 12px/1.45 var(--mono); white-space: pre-wrap; colo
 #drop-hint span { background: #1546b0; color: #fff; padding: 8px 16px; border-radius: 6px; font: 600 15px/1.4 var(--font); }
 #file-list, #ext-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 #file-list li, #ext-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: center; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
-#file-list .check, #ext-list .check { min-width: 0; align-items: center; }
-#file-list .fname, #ext-list .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#file-list .check, #ext-list .check { min-width: 0; align-items: center; grid-column: 1 / -1; grid-row: 1; }   /* 名前の行は横幅いっぱい */
+#file-list .fname, #ext-list .fname { min-width: 0; overflow-wrap: anywhere; }   /* 長い名前は折り返す */
 #file-list .swatch, #ext-list .swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
-#file-list .finfo, #ext-list .finfo { grid-column: 1; color: var(--muted); font-size: 11px; padding-left: 1.6em; }
-#file-list .fbtns, #ext-list .fbtns { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 4px; }
+#file-list .finfo, #ext-list .finfo { grid-column: 1; grid-row: 2; color: var(--muted); font-size: 11px; padding-left: 1.6em; }
+#file-list .fbtns, #ext-list .fbtns { grid-column: 2; grid-row: 2; justify-self: end; display: flex; gap: 4px; }
 #file-list .fbtns button, #ext-list .fbtns button { padding: 2px 6px; font-size: 12px; }
 #file-list .fset, #ext-list .fset { grid-column: 1 / -1; display: grid; gap: 6px; padding: 6px 2px 2px; border-top: 1px dashed var(--line); margin-top: 4px; }
 #file-list .srow, #ext-list .srow { display: grid; grid-template-columns: 6em 1fr auto; align-items: center; gap: 6px; }
+#file-list .srow.full, #ext-list .srow.full { grid-template-columns: 1fr; }
+#file-list .srow.sub, #ext-list .srow.sub { grid-template-columns: 4.6em 1fr auto; padding-left: 1.4em; }   /* 項目の下の設定は字下げ */
 #file-list .srow > select, #ext-list .srow > select, #file-list .srow > .inline, #ext-list .srow > .inline { grid-column: 2 / -1; }
 #file-list .srow input[type=number], #ext-list .srow input[type=number] { width: 4.8em; }
 #file-list .srow .inline, #ext-list .srow .inline { flex-wrap: nowrap; gap: 4px; }
@@ -3376,6 +3378,7 @@ function addVectorLayer(name, fc) {
   const id = `user-${++userSeq}`, color = USER_COLORS[(userSeq - 1) % USER_COLORS.length], before = beforeIdFor('#user');
   map.addSource(id, { type: 'geojson', data: fc });
   const geom = (types) => ['in', ['geometry-type'], ['literal', types]];
+  addBufferLayer(id, before);                  // 線のバッファ（画像にまとめて描く）
   map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, filter: geom(['Polygon', 'MultiPolygon']), paint: {} }, before);
   // 縁取り（線・面の輪郭の下に少し太い線）
   map.addLayer({ id: `${id}-case`, type: 'line', source: id, filter: geom(['Polygon', 'MultiPolygon', 'LineString', 'MultiLineString']),
@@ -3387,10 +3390,10 @@ function addVectorLayer(name, fc) {
   map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, layout: { visibility: 'none', 'text-field': '', 'text-size': 12,
                  'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-max-width': 12, 'symbol-placement': 'point' },
                  paint: { 'text-color': '#1d2622', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } }, before);
-  const L = { id, name, kind: 'vector', color, layerIds: [`${id}-fill`, `${id}-case`, `${id}-line`, `${id}-point`, `${id}-label`], bbox: bboxOf(fc), visible: true,
+  const L = { id, name, kind: 'vector', color, layerIds: [`${id}-bufimg`, `${id}-fill`, `${id}-case`, `${id}-line`, `${id}-point`, `${id}-label`], bbox: bboxOf(fc), visible: true,
               info: `${fc.features.length.toLocaleString()} 件`, fc, fields: fieldsOf(fc),
               style: { color, lineWidth: 2, fillOpacity: 12, pointSize: 5, labelField: '', colorField: '', roadMask: false, maskDist: 20, maskAngle: 30,
-                       casing: false, casingColor: '#ffffff', casingWidth: 1, casingOpa: 80 }, cats: [],
+                       opacity: 100, casing: false, casingColor: '#ffffff', casingWidth: 1, buffer: false, bufferDist: 20, bufferOpa: 50 }, cats: [],
               hasLine: fc.features.some((f) => /LineString$/.test(f.geometry?.type || '')),
               hasPoly: fc.features.some((f) => /Polygon$/.test(f.geometry?.type || '')) };
   L.style.casing = L.hasLine;                 // 線を含むファイルは縁取りありで始める
@@ -3399,6 +3402,92 @@ function addVectorLayer(name, fc) {
   applyVectorStyle(L);
   return L;
 }
+/* ── 線のバッファ ──
+ * 表示範囲のバッファを、1枚の画像（canvas）に不透明な色で描いてから、画像全体に不透明度をかけて重ねる。
+ * 線どうしや継ぎ目の重なりで濃くならず、均一な塗りになる。地図を動かし終えたときに描き直す。 */
+const bufCanvases = new Map();               // データの id -> canvas
+const BUF_MAX_PX = 4096;                     // 画像の一辺の上限
+const bboxCoords = (b) => [[b[0], b[3]], [b[2], b[3]], [b[2], b[1]], [b[0], b[1]]];
+function addBufferLayer(id, before) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const b = map.getBounds();
+  map.addSource(`${id}-bufsrc`, { type: 'canvas', canvas: cv, animate: false,
+                                  coordinates: bboxCoords([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]) });
+  map.addLayer({ id: `${id}-bufimg`, type: 'raster', source: `${id}-bufsrc`, layout: { visibility: 'none' },
+                 paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, before);
+  bufCanvases.set(id, cv);
+  return `${id}-bufimg`;
+}
+function removeBufferSource(id) {
+  if (map.getLayer(`${id}-bufimg`)) map.removeLayer(`${id}-bufimg`);
+  if (map.getSource(`${id}-bufsrc`)) map.removeSource(`${id}-bufsrc`);
+  bufCanvases.delete(id);
+}
+/** lines: [{ coords: [[経度, 緯度], …], color }] を片側 distM [m] の幅で描く */
+function drawBuffer(id, lines, distM) {
+  const cv = bufCanvases.get(id), src = map.getSource(`${id}-bufsrc`);
+  if (!cv || !src) return;
+  // 表示範囲を少し広げた範囲（メルカトル座標）に、画面と同じくらいの細かさで描く
+  const b = map.getBounds(), lat = (v) => clamp(v, -85, 85);
+  let [x0, y0] = toMerc(b.getWest(), lat(b.getSouth())), [x1, y1] = toMerc(b.getEast(), lat(b.getNorth()));
+  const mx = (x1 - x0) * 0.15, my = (y1 - y0) * 0.15;
+  x0 -= mx; x1 += mx; y0 -= my; y1 += my;
+  let res = EARTH_CIRC / (512 * 2 ** map.getZoom()) / Math.min(2, window.devicePixelRatio || 1);   // 画像1画素のメルカトル長
+  res = Math.max(res, (x1 - x0) / BUF_MAX_PX, (y1 - y0) / BUF_MAX_PX);
+  const W = Math.max(1, Math.ceil((x1 - x0) / res)), H = Math.max(1, Math.ceil((y1 - y0) / res));
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const byColor = new Map();
+  for (const ln of lines) { let a = byColor.get(ln.color); if (!a) byColor.set(ln.color, (a = [])); a.push(ln.coords); }
+  for (const [color, arr] of byColor) {
+    ctx.strokeStyle = color;
+    for (const cs of arr) {
+      if (cs.length < 2) continue;
+      const w = 2 * distM / Math.cos(cs[0][1] * Math.PI / 180) / res;   // 全幅（メルカトルの伸びを補正）
+      ctx.lineWidth = Math.max(1, w);
+      ctx.beginPath();
+      cs.forEach(([lo, la], i) => { const [x, y] = toMerc(lo, la), px = (x - x0) / res, py = (y1 - y) / res; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+      ctx.stroke();
+    }
+  }
+  const [w0, s0] = fromMerc(x0, y0), [e0, n0] = fromMerc(x1, y1);
+  src.setCoordinates(bboxCoords([w0, s0, e0, n0]));
+  src.play();                                // 描いた画像を地図に送る（1回描画したら止める）
+  map.once('render', () => src.pause());
+  map.triggerRepaint();
+}
+const lineParts = (g) => (!g ? [] : g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates
+  : g.type === 'GeometryCollection' ? g.geometries.flatMap(lineParts) : []);
+function redrawBuffers() {
+  bufTimer = 0;
+  for (const L of userLayers) {
+    if (L.kind !== 'vector' || !L.visible || !L.style.buffer) continue;
+    const st = L.style, cmap = new Map(L.cats);
+    const colorOf = (f) => (st.colorField && L.cats.length ? cmap.get(String((f.properties || {})[st.colorField] ?? '')) || st.color : st.color);
+    const lines = [];
+    for (const f of L.fc.features) for (const cs of lineParts(f.geometry)) lines.push({ coords: cs, color: colorOf(f) });
+    drawBuffer(L.id, lines, st.bufferDist);
+  }
+  for (const E of extItems) {
+    if (E.kind !== 'vector' || !E.visible || !E.style.buffer) continue;
+    const lines = [];
+    for (const sl of E.vlayers || []) {
+      for (const f of map.querySourceFeatures(E.id, { sourceLayer: sl })) for (const cs of lineParts(f.geometry)) lines.push({ coords: cs, color: extFeatureColor(E.style, f.properties) });
+    }
+    drawBuffer(E.id, lines, E.style.bufferDist);
+  }
+}
+let bufTimer = 0;
+function scheduleBuffers(ms = 120) { clearTimeout(bufTimer); bufTimer = setTimeout(redrawBuffers, ms); }
+map.on('moveend', () => scheduleBuffers());
+map.on('resize', () => scheduleBuffers());
+map.on('sourcedata', (e) => {                  // 外部データのタイルが届いたら描き直す
+  if (e.tile && typeof e.sourceId === 'string' && e.sourceId.startsWith('ext-') && !e.sourceId.endsWith('-bufsrc')) scheduleBuffers(200);
+});
+const bboxLat = (b) => (b && Number.isFinite(b[1]) ? (b[1] + b[3]) / 2 : map.getCenter().lat);
 /** 点・線・面の表示設定を地図に反映する */
 function applyVectorStyle(L) {
   const st = L.style, id = L.id;
@@ -3411,15 +3500,22 @@ function applyVectorStyle(L) {
     if (L.cats.length) col = ['match', ['to-string', ['coalesce', ['get', st.colorField], '']], ...L.cats.flat(), st.color];
   }
   map.setPaintProperty(`${id}-fill`, 'fill-color', col);
-  map.setPaintProperty(`${id}-fill`, 'fill-opacity', st.fillOpacity / 100);
+  const a = st.opacity / 100;                  // 全体の不透明度（線・縁取り・点・面・バッファにかける）
+  map.setPaintProperty(`${id}-fill`, 'fill-opacity', st.fillOpacity / 100 * a);
   map.setPaintProperty(`${id}-line`, 'line-color', col);
   map.setPaintProperty(`${id}-line`, 'line-width', st.lineWidth);
+  map.setPaintProperty(`${id}-line`, 'line-opacity', a);
   map.setLayoutProperty(`${id}-case`, 'visibility', st.casing && L.visible ? 'visible' : 'none');
   map.setPaintProperty(`${id}-case`, 'line-color', st.casingColor);
   map.setPaintProperty(`${id}-case`, 'line-width', st.lineWidth + 2 * st.casingWidth);   // 線より左右 casingWidth px ずつ太い
-  map.setPaintProperty(`${id}-case`, 'line-opacity', st.casingOpa / 100);
+  map.setPaintProperty(`${id}-case`, 'line-opacity', a);   // 縁取りは線と同じ不透明度
+  map.setLayoutProperty(`${id}-bufimg`, 'visibility', st.buffer && L.visible ? 'visible' : 'none');
+  map.setPaintProperty(`${id}-bufimg`, 'raster-opacity', st.bufferOpa / 100 * a);
+  scheduleBuffers();
   map.setPaintProperty(`${id}-point`, 'circle-color', col);
   map.setPaintProperty(`${id}-point`, 'circle-radius', st.pointSize);
+  map.setPaintProperty(`${id}-point`, 'circle-opacity', a);
+  map.setPaintProperty(`${id}-point`, 'circle-stroke-opacity', a);
   map.setLayoutProperty(`${id}-label`, 'text-field', st.labelField ? ['to-string', ['coalesce', ['get', st.labelField], '']] : '');
   map.setLayoutProperty(`${id}-label`, 'visibility', st.labelField && L.visible ? 'visible' : 'none');
 }
@@ -3454,6 +3550,7 @@ function removeUserLayer(L) {
   if (L.hasLine) setRoadMask(L.id, null);
   for (const lid of L.layerIds) if (map.getLayer(lid)) map.removeLayer(lid);
   if (map.getSource(L.id)) map.removeSource(L.id);
+  removeBufferSource(L.id);
   if (L.url) URL.revokeObjectURL(L.url);
   userLayers.splice(userLayers.indexOf(L), 1);
   renderFileList();
@@ -3480,16 +3577,22 @@ function settingsHtml(L) {
   }
   let h = `<div class="srow"><span>色</span><input type="color" data-k="color" value="${st.color}"></div>`
     + `<div class="srow"><span>線の太さ</span><input type="range" min="1" max="8" step="0.5" data-k="lineWidth" value="${st.lineWidth}"><span class="sval">${st.lineWidth}px</span></div>`
+    + `<div class="srow"><span>不透明度</span><input type="range" min="0" max="100" step="5" data-k="opacity" value="${st.opacity}"><span class="sval">${st.opacity}%</span></div>`
     + ((L.hasLine || L.hasPoly)
       ? `<div class="srow"><span>縁取り</span><span class="inline"><label class="check"><input type="checkbox" data-k="casing" ${st.casing ? 'checked' : ''}>表示</label>`
         + `<input type="color" data-k="casingColor" value="${st.casingColor}" ${st.casing ? '' : 'disabled'}></span></div>`
         + `<div class="srow"><span>縁取りの太さ</span><input type="range" min="0.5" max="4" step="0.5" data-k="casingWidth" value="${st.casingWidth}" ${st.casing ? '' : 'disabled'}><span class="sval">左右 ${st.casingWidth}px</span></div>`
-        + `<div class="srow"><span>縁取りの不透明度</span><input type="range" min="0" max="100" step="5" data-k="casingOpa" value="${st.casingOpa}" ${st.casing ? '' : 'disabled'}><span class="sval">${st.casingOpa}%</span></div>`
       : '')
-    + `<div class="srow"><span>面の塗り</span><input type="range" min="0" max="100" data-k="fillOpacity" value="${st.fillOpacity}"><span class="sval">${st.fillOpacity}%</span></div>`
+    + (L.hasPoly ? `<div class="srow"><span>面の塗り</span><input type="range" min="0" max="100" data-k="fillOpacity" value="${st.fillOpacity}"><span class="sval">${st.fillOpacity}%</span></div>` : '')
     + `<div class="srow"><span>点の大きさ</span><input type="range" min="3" max="12" step="0.5" data-k="pointSize" value="${st.pointSize}"><span class="sval">${st.pointSize}px</span></div>`
     + `<div class="srow"><span>ラベル</span><select data-k="labelField">${opt(st.labelField)}</select></div>`
     + `<div class="srow"><span>色分け</span><select data-k="colorField">${opt(st.colorField)}</select></div>`;
+  if (L.hasLine) {                           // 線データだけ: バッファ
+    h += ''
+      + `<div class="srow full"><label class="check"><input type="checkbox" data-k="buffer" ${st.buffer ? 'checked' : ''}>バッファ</label></div>`
+      + `<div class="srow sub"><span>幅</span><input type="range" min="1" max="100" step="1" data-k="bufferDist" value="${st.bufferDist}" ${st.buffer ? '' : 'disabled'}><span class="sval">片側 ${st.bufferDist}m</span></div>`
+      + `<div class="srow sub"><span>不透明度</span><input type="range" min="0" max="100" step="5" data-k="bufferOpa" value="${st.bufferOpa}" ${st.buffer ? '' : 'disabled'}><span class="sval">${st.bufferOpa}%</span></div>`;
+  }
   if (L.hasLine) {                           // 線データだけ: 地理院の道路の重なる区間を隠す
     h += `<div class="srow"><span>地理院の道路</span><label class="check"><input type="checkbox" data-k="roadMask" ${st.roadMask ? 'checked' : ''}>重なる区間を隠す</label></div>`
       + `<div class="srow"><span>重なりの幅</span><span class="inline"><input type="number" class="num3" data-k="maskDist" min="1" max="50" step="1" value="${st.maskDist}" ${st.roadMask ? '' : 'disabled'}>m</span></div>`
@@ -3529,20 +3632,32 @@ function bindSettings(L, box, li) {
         syncRoadMask(L);
         return;
       }
-      if (k === 'casing') {
-        st.casing = el.checked;
-        for (const q of ['casingColor', 'casingWidth', 'casingOpa']) box.querySelector(`[data-k=${q}]`).disabled = !st.casing;
+      if (k === 'buffer') {
+        st.buffer = el.checked;
+        for (const q of ['bufferDist', 'bufferOpa']) box.querySelector(`[data-k=${q}]`).disabled = !st.buffer;
         applyVectorStyle(L);
         return;
       }
-      if (k === 'casingWidth' || k === 'casingOpa') {
+      if (k === 'bufferDist' || k === 'bufferOpa') {
         st[k] = +el.value;
-        el.nextElementSibling.textContent = k === 'casingWidth' ? `左右 ${st[k]}px` : `${st[k]}%`;
+        el.nextElementSibling.textContent = k === 'bufferDist' ? `片側 ${st[k]}m` : `${st[k]}%`;
+        applyVectorStyle(L);
+        return;
+      }
+      if (k === 'casing') {
+        st.casing = el.checked;
+        for (const q of ['casingColor', 'casingWidth']) box.querySelector(`[data-k=${q}]`).disabled = !st.casing;
+        applyVectorStyle(L);
+        return;
+      }
+      if (k === 'casingWidth') {
+        st[k] = +el.value;
+        el.nextElementSibling.textContent = `左右 ${st[k]}px`;
         applyVectorStyle(L);
         return;
       }
       if (k === 'color' || k === 'casingColor' || k === 'labelField' || k === 'colorField') st[k] = el.value;
-      else { st[k] = +el.value; el.nextElementSibling.textContent = `${st[k]}${k === 'fillOpacity' ? '%' : 'px'}`; }
+      else { st[k] = +el.value; el.nextElementSibling.textContent = `${st[k]}${k === 'fillOpacity' || k === 'opacity' ? '%' : 'px'}`; }
       if (k === 'color') li.querySelector('.swatch').style.background = st.color;
       applyVectorStyle(L);
       if (k === 'colorField') { box.innerHTML = settingsHtml(L); bindSettings(L, box, li); }   // 凡例を作り直す
@@ -3829,6 +3944,54 @@ function featurePopupHtml(point) {
  * ベクタ（MVT）かラスタかは PMTiles のヘッダで判定し、ベクタは中のレイヤをすべて表示する。
  * ════════════════════════════════════════════════════════════════════════ */
 const EXT_BASE = 'data/';
+const MM_PX = 96 / 25.4;                     // 1mm の画素数（画面の 96dpi 換算。QGIS の mm 指定に合わせる）
+/* 表示の初期値。list.json の "style" で上書きできる（書かなかった項目はこの値）。
+ * fill: 面の塗り（'solid' 塗りつぶし / 'hatch' 斜線 / 'none' なし）、fillOpacity: 面の塗りの濃さ[%] */
+const EXT_STYLE_DEFAULT = { width: 4, opacity: 100, casing: true, casingColor: '#ffffff', casingWidth: 1,
+                            fill: 'solid', fillOpacity: 15, hatchSpacing: 2, hatchWidth: 0.3,
+                            buffer: false, bufferDist: 20, bufferOpa: 50 };   // 線のバッファ: 表示・片側の幅[m]・不透明度[%]   // 斜線の間隔・太さ[mm]
+function extStyleFrom(v, color) {
+  const st = { color, ...EXT_STYLE_DEFAULT }, o = v && typeof v === 'object' ? v : {};
+  const hex = (x) => /^#[0-9a-f]{6}$/i.test(String(x));
+  if (hex(o.color)) st.color = String(o.color).toLowerCase();
+  if (hex(o.casingColor)) st.casingColor = String(o.casingColor).toLowerCase();
+  for (const [k, lo, hi] of [['width', 0.5, 8], ['opacity', 0, 100], ['casingWidth', 0.5, 4], ['fillOpacity', 0, 100], ['hatchSpacing', 0.5, 10], ['hatchWidth', 0.1, 2], ['bufferDist', 1, 100], ['bufferOpa', 0, 100]]) {
+    if (Number.isFinite(+o[k]) && o[k] !== '' && o[k] !== null) st[k] = clamp(+o[k], lo, hi);
+  }
+  if (typeof o.casing === 'boolean') st.casing = o.casing;
+  if (typeof o.buffer === 'boolean') st.buffer = o.buffer;
+  // 段階区分（QGIS の「段階に分けられた」と同じ）: 属性 field の値の範囲ごとに色・太さを変える
+  const gr = o.graduated;
+  if (gr && typeof gr.field === 'string' && Array.isArray(gr.classes)) {
+    const classes = gr.classes.filter((c) => c && hex(c.color) && Number.isFinite(+c.min)).map((c) => ({
+      min: +c.min, max: Number.isFinite(+c.max) ? +c.max : Infinity, label: String(c.label ?? c.min), color: String(c.color).toLowerCase(),
+      width: Number.isFinite(+c.widthMm) ? +c.widthMm * MM_PX : Number.isFinite(+c.width) ? +c.width : st.width,
+    })).sort((a, b) => a.min - b.min);
+    if (classes.length) {
+      st.grad = { field: gr.field, classes };
+      if (!hex(o.color)) st.color = classes[Math.floor(classes.length / 2)].color;   // 一覧の色の見本などに使う代表色
+    }
+  }
+  if (['solid', 'hatch', 'none'].includes(o.fill)) st.fill = o.fill;
+  return st;
+}
+/** 45°の斜線の模様（継ぎ目なく並ぶ正方形の画像）を地図に登録する。色・間隔・太さが変わったら作り直す */
+function ensureHatch(E) {
+  const st = E.style, id = `${E.id}-hatch`, sig = `${st.color}|${st.hatchSpacing}|${st.hatchWidth}`;
+  if (E.hatchSig === sig && map.hasImage(id)) return id;
+  const pr = 2, s = Math.max(4, Math.round(st.hatchSpacing * MM_PX * Math.SQRT2 * pr));   // 線どうしの間隔 = 一辺 ÷ √2
+  const cv = document.createElement('canvas'); cv.width = cv.height = s;
+  const ctx = cv.getContext('2d');
+  ctx.strokeStyle = st.color; ctx.lineWidth = Math.max(1, st.hatchWidth * MM_PX * pr); ctx.lineCap = 'square';
+  ctx.beginPath();
+  for (let k = -1; k <= 1; k++) { ctx.moveTo(k * s, s); ctx.lineTo(k * s + s, 0); }   // 左下→右上（QGIS の角度 45°）
+  ctx.stroke();
+  const img = { width: s, height: s, data: new Uint8Array(ctx.getImageData(0, 0, s, s).data.buffer) };
+  if (map.hasImage(id)) map.removeImage(id);
+  map.addImage(id, img, { pixelRatio: pr });
+  E.hatchSig = sig;
+  return id;
+}
 const EXT_ORDER_KEY = 'gfwebgis_ext_order_v1';   // 外部データの並び（file 名の配列）をブラウザに保存する名前
 function loadExtOrder() {
   try { const a = JSON.parse(localStorage.getItem(EXT_ORDER_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; }
@@ -3854,7 +4017,7 @@ async function loadExtList() {
     list.filter((x) => x && typeof x.file === 'string').forEach((x, i) => {
       const url = new URL(EXT_BASE + x.file, location.href).href;
       extItems.push({ id: `ext-${i}`, name: String(x.name || x.file), file: x.file, url, attribution: typeof x.attribution === 'string' ? x.attribution : '', description: typeof x.description === 'string' || Array.isArray(x.description) ? x.description : '', color: catColor(i),
-                      style: { color: catColor(i), width: 4, opacity: 100, casing: true, casingColor: '#ffffff', casingWidth: 1, casingOpa: 80 }, visible: false, kind: null,
+                      style: extStyleFrom(x.style, catColor(i)), visible: false, kind: null,
                       layerIds: [], pickIds: [], bbox: null, info: '未読み込み' });
     });
     // 保存した並びに合わせる（保存に無いデータは list.json の順で後ろに）
@@ -3892,6 +4055,14 @@ async function loadExtItem(E) {
     if (!vl.length) throw new Error('ベクタのレイヤ名（vector_layers）が見つかりません');
     map.addSource(E.id, { type: 'vector', ...src });
     const geom = (types) => ['in', ['geometry-type'], ['literal', types]];
+    E.vlayers = vl;
+    // 含まれる図形の種類（tippecanoe などが書く tilestats があれば使う）
+    E.geom = { line: false, poly: false };
+    for (const l of (meta.tilestats && Array.isArray(meta.tilestats.layers) ? meta.tilestats.layers : [])) {
+      if (/Line/i.test(l.geometry || '')) E.geom.line = true;
+      if (/Polygon/i.test(l.geometry || '')) E.geom.poly = true;
+    }
+    E.layerIds.push(addBufferLayer(E.id, before));   // 線のバッファ（画像にまとめて描く）
     vl.forEach((sl, k) => {
       const base = { source: E.id, 'source-layer': sl };
       map.addLayer({ id: `${E.id}-fill-${k}`, type: 'fill', ...base, filter: geom(['Polygon', 'MultiPolygon']), paint: {} }, before);
@@ -3904,7 +4075,7 @@ async function loadExtItem(E) {
                      paint: { 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, before);
       E.layerIds.push(`${E.id}-fill-${k}`, `${E.id}-case-${k}`, `${E.id}-line-${k}`, `${E.id}-point-${k}`);
     });
-    E.pickIds = E.layerIds.filter((lid) => !lid.includes('-case-'));   // クリックの判定に縁取りは使わない
+    E.pickIds = E.layerIds.filter((lid) => !lid.includes('-case-') && !lid.includes('-bufimg'));   // クリックの判定に縁取り・バッファは使わない
     E.kind = 'vector';
     E.info = `ベクタ・ZL${h.minZoom}〜${h.maxZoom}・レイヤ ${vl.join('、')}`;
   } else {
@@ -3921,29 +4092,83 @@ function applyExtStyle(E) {
   const st = E.style, vis = E.visible ? 'visible' : 'none', a = st.opacity / 100;
   for (const lid of E.layerIds) {
     if (!map.getLayer(lid)) continue;
-    map.setLayoutProperty(lid, 'visibility', lid.includes('-case-') && !st.casing ? 'none' : vis);
-    if (lid.includes('-case-')) {
+    const off = (lid.includes('-case-') && !st.casing) || (lid.includes('-fill-') && st.fill === 'none') || (lid.endsWith('-bufimg') && !st.buffer);
+    map.setLayoutProperty(lid, 'visibility', off ? 'none' : vis);
+    if (lid.endsWith('-bufimg')) {
+      map.setPaintProperty(lid, 'raster-opacity', st.bufferOpa / 100 * a);   // バッファは線と同じ色（描くときに指定）
+    } else if (lid.includes('-case-')) {
       map.setPaintProperty(lid, 'line-color', st.casingColor);
-      map.setPaintProperty(lid, 'line-width', st.width + 2 * st.casingWidth);   // 線より左右 casingWidth px ずつ太い
-      map.setPaintProperty(lid, 'line-opacity', st.casingOpa / 100 * a);
-    } else if (lid.includes('-fill-')) { map.setPaintProperty(lid, 'fill-color', st.color); map.setPaintProperty(lid, 'fill-opacity', 0.15 * a); }
-    else if (lid.includes('-line-')) { map.setPaintProperty(lid, 'line-color', st.color); map.setPaintProperty(lid, 'line-width', st.width); map.setPaintProperty(lid, 'line-opacity', a); }
-    else if (lid.includes('-point-')) { map.setPaintProperty(lid, 'circle-color', st.color); map.setPaintProperty(lid, 'circle-radius', st.width + 2); map.setPaintProperty(lid, 'circle-opacity', a); }
+      map.setPaintProperty(lid, 'line-width', extWidth(st, 2 * st.casingWidth));   // 線より左右 casingWidth px ずつ太い
+      map.setLayoutProperty(lid, 'line-sort-key', st.grad ? gradValue(st) : undefined);
+      map.setPaintProperty(lid, 'line-opacity', a);   // 縁取りは線と同じ不透明度
+    } else if (lid.includes('-fill-')) {
+      map.setPaintProperty(lid, 'fill-color', extColor(st));
+      map.setPaintProperty(lid, 'fill-pattern', st.fill === 'hatch' ? ensureHatch(E) : undefined);
+      map.setPaintProperty(lid, 'fill-opacity', st.fillOpacity / 100 * a);
+    }
+    else if (lid.includes('-line-')) {
+      map.setPaintProperty(lid, 'line-color', extColor(st)); map.setPaintProperty(lid, 'line-width', extWidth(st)); map.setPaintProperty(lid, 'line-opacity', a);
+      map.setLayoutProperty(lid, 'line-sort-key', st.grad ? gradValue(st) : undefined);   // 段階区分では値の大きい線を上に描く
+    }
+    else if (lid.includes('-point-')) { map.setPaintProperty(lid, 'circle-color', extColor(st)); map.setPaintProperty(lid, 'circle-radius', extWidth(st, 2)); map.setPaintProperty(lid, 'circle-opacity', a); }
     else map.setPaintProperty(lid, 'raster-opacity', a);
   }
+  scheduleBuffers();
+}
+/* 段階区分の式: 値が次の区分の下限以上になるごとに切り替える（最初の区分より小さい値は最初の区分） */
+const gradValue = (st) => ['to-number', ['get', st.grad.field], 0];
+const gradStep = (st, key) => ['step', gradValue(st), st.grad.classes[0][key], ...st.grad.classes.slice(1).flatMap((c) => [c.min, c[key]])];
+const extColor = (st) => (st.grad ? gradStep(st, 'color') : st.color);
+const extWidth = (st, add = 0) => (st.grad ? (add ? ['+', gradStep(st, 'width'), add] : gradStep(st, 'width')) : st.width + add);
+/** 地物1件の色（バッファを描くときに使う） */
+function extFeatureColor(st, props) {
+  if (!st.grad) return st.color;
+  const v = Number((props || {})[st.grad.field]) || 0;
+  let c = st.grad.classes[0].color;
+  for (const k of st.grad.classes) if (v >= k.min) c = k.color;
+  return c;
+}
+/** 一覧の色の見本（段階区分なら全区分の色を並べる） */
+const extSwatch = (E) => (E.style.grad ? `linear-gradient(to right, ${E.style.grad.classes.map((c) => c.color).join(', ')})` : E.style.color);
+/** 外部データに線・面が含まれるか。tilestats と、読み込み済みのタイルの図形から調べる */
+function extGeom(E) {
+  let line = !!(E.geom && E.geom.line), poly = !!(E.geom && E.geom.poly);
+  if (E.kind === 'vector' && !(line && poly)) {
+    for (const sl of E.vlayers || []) {
+      for (const f of map.querySourceFeatures(E.id, { sourceLayer: sl })) {
+        const t = f.geometry && f.geometry.type || '';
+        if (/LineString$/.test(t)) line = true; else if (/Polygon$/.test(t)) poly = true;
+        if (line && poly) break;
+      }
+    }
+    if (E.geom) { E.geom.line ||= line; E.geom.poly ||= poly; }
+  }
+  return line || poly ? { line, poly } : { line: true, poly: true };
 }
 function extSettingsHtml(E) {
   const st = E.style;
+  const g = extGeom(E);                      // 線・面を含むか（分からなければ両方の設定を出す）
   let h = '';
   if (E.kind !== 'raster') {
-    h += `<div class="srow"><span>色</span><input type="color" data-k="color" value="${st.color}"></div>`
-      + `<div class="srow"><span>線の太さ</span><input type="range" min="0.5" max="8" step="0.5" data-k="width" value="${st.width}"><span class="sval">${st.width}px</span></div>`
+    h += (st.grad
+      ? `<div class="srow"><span>区分（${escHtml(st.grad.field)}）</span><div class="legend">${st.grad.classes.map((c) => `<span><i style="background:${c.color};width:16px;height:${Math.max(2, Math.min(10, c.width))}px"></i>${escHtml(c.label)}</span>`).join('')}</div></div>`
+      : `<div class="srow"><span>色</span><input type="color" data-k="color" value="${st.color}"></div>`
+      + `<div class="srow"><span>線の太さ</span><input type="range" min="0.5" max="8" step="0.5" data-k="width" value="${st.width}"><span class="sval">${st.width}px</span></div>`)
+      + `<div class="srow"><span>不透明度</span><input type="range" min="0" max="100" step="5" data-k="opacity" value="${st.opacity}"><span class="sval">${st.opacity}%</span></div>`
       + `<div class="srow"><span>縁取り</span><span class="inline"><label class="check"><input type="checkbox" data-k="casing" ${st.casing ? 'checked' : ''}>表示</label>`
       + `<input type="color" data-k="casingColor" value="${st.casingColor}" ${st.casing ? '' : 'disabled'}></span></div>`
       + `<div class="srow"><span>縁取りの太さ</span><input type="range" min="0.5" max="4" step="0.5" data-k="casingWidth" value="${st.casingWidth}" ${st.casing ? '' : 'disabled'}><span class="sval">左右 ${st.casingWidth}px</span></div>`
-      + `<div class="srow"><span>縁取りの不透明度</span><input type="range" min="0" max="100" step="5" data-k="casingOpa" value="${st.casingOpa}" ${st.casing ? '' : 'disabled'}><span class="sval">${st.casingOpa}%</span></div>`;
+      + '';
+    if (g.line) h += ''
+      + `<div class="srow full"><label class="check"><input type="checkbox" data-k="buffer" ${st.buffer ? 'checked' : ''}>バッファ</label></div>`
+      + `<div class="srow sub"><span>幅</span><input type="range" min="1" max="100" step="1" data-k="bufferDist" value="${st.bufferDist}" ${st.buffer ? '' : 'disabled'}><span class="sval">片側 ${st.bufferDist}m</span></div>`
+      + `<div class="srow sub"><span>不透明度</span><input type="range" min="0" max="100" step="5" data-k="bufferOpa" value="${st.bufferOpa}" ${st.buffer ? '' : 'disabled'}><span class="sval">${st.bufferOpa}%</span></div>`;
+    if (g.poly) h += ''
+      + `<div class="srow"><span>面の塗り</span><select data-k="fill">${[['solid', '塗りつぶし'], ['hatch', '斜線'], ['none', 'なし']].map(([v, t]) => `<option value="${v}" ${st.fill === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`
+      + `<div class="srow"><span>面の濃さ</span><input type="range" min="0" max="100" step="5" data-k="fillOpacity" value="${st.fillOpacity}" ${st.fill === 'none' ? 'disabled' : ''}><span class="sval">${st.fillOpacity}%</span></div>`
+      + `<div class="srow"><span>斜線の間隔</span><input type="range" min="0.5" max="5" step="0.25" data-k="hatchSpacing" value="${st.hatchSpacing}" ${st.fill === 'hatch' ? '' : 'disabled'}><span class="sval">${st.hatchSpacing}mm</span></div>`;
   }
-  h += `<div class="srow"><span>不透明度</span><input type="range" min="0" max="100" step="5" data-k="opacity" value="${st.opacity}"><span class="sval">${st.opacity}%</span></div>`;
+  if (E.kind === 'raster') h += `<div class="srow"><span>不透明度</span><input type="range" min="0" max="100" step="5" data-k="opacity" value="${st.opacity}"><span class="sval">${st.opacity}%</span></div>`;
   return h;
 }
 function renderExtList() {
@@ -3953,7 +4178,7 @@ function renderExtList() {
     const li = document.createElement('li');
     li.dataset.key = E.id;
     li.innerHTML = `<label class="check" title="${escHtml(E.name)}（${escHtml(E.file)}）"><span class="drag" title="ドラッグで並べ替え">≡</span><input type="checkbox" ${E.visible ? 'checked' : ''}>`
-      + `<span class="swatch" style="background:${E.style.color}"></span><span class="fname">${escHtml(E.name)}</span></label>`
+      + `<span class="swatch" style="background:${extSwatch(E)}"></span><span class="fname">${escHtml(E.name)}</span></label>`
       + `<span class="fbtns"><button type="button" data-act="info" class="info-btn" aria-label="${escHtml(E.name)}の説明" title="説明">ⓘ</button><button type="button" data-act="set">設定</button><button type="button" data-act="zoom">移動</button></span>`
       + `<span class="finfo">${escHtml(E.info)}</span><div class="fset" ${E.open ? '' : 'hidden'}></div>`;
     const box = li.querySelector('.fset'), chk = li.querySelector('input'), info = li.querySelector('.finfo');
@@ -3963,13 +4188,20 @@ function renderExtList() {
         const k = el.dataset.k;
         if (k === 'casing') {
           E.style.casing = el.checked;
-          for (const q of ['casingColor', 'casingWidth', 'casingOpa']) box.querySelector(`[data-k=${q}]`).disabled = !el.checked;
+          for (const q of ['casingColor', 'casingWidth']) box.querySelector(`[data-k=${q}]`).disabled = !el.checked;
+        } else if (k === 'buffer') {
+          E.style.buffer = el.checked;
+          for (const q of ['bufferDist', 'bufferOpa']) box.querySelector(`[data-k=${q}]`).disabled = !el.checked;
+        } else if (k === 'fill') {
+          E.style.fill = el.value;
+          box.querySelector('[data-k=fillOpacity]').disabled = el.value === 'none';
+          box.querySelector('[data-k=hatchSpacing]').disabled = el.value !== 'hatch';
         } else if (k === 'color' || k === 'casingColor') {
           E.style[k] = el.value;
           if (k === 'color') li.querySelector('.swatch').style.background = el.value;
         } else {
           E.style[k] = +el.value;
-          el.nextElementSibling.textContent = k === 'width' ? `${el.value}px` : k === 'casingWidth' ? `左右 ${el.value}px` : `${el.value}%`;
+          el.nextElementSibling.textContent = k === 'width' ? `${el.value}px` : k === 'casingWidth' ? `左右 ${el.value}px` : k === 'hatchSpacing' ? `${el.value}mm` : k === 'bufferDist' ? `片側 ${el.value}m` : `${el.value}%`;
         }
         applyExtStyle(E);
       }));
@@ -4048,10 +4280,11 @@ async function showInfo(key) {
     const d = infoData[key];
     if (!d) throw new Error(`説明（${key}）がありません`);
     $('info-dlg-title').textContent = d.title || '説明';
-    body.innerHTML = infoHtml(d);
+    // {{標高データの出典}} は、今選んでいる標高データの出典（地図右下と同じ文）に置き換える
+    body.innerHTML = infoHtml(d).replaceAll('{{標高データの出典}}', demCredit(state.P.dem));
     const box = body.querySelector('[data-ext-list]');   // 外部データの一覧（list.json から）
     if (box) {
-      box.innerHTML = extItems.length ? extItems.map((E) => `<div class="ext-info"><div class="fp-name"><span class="swatch" style="background:${E.style.color}"></span>${escHtml(E.name)}</div>`
+      box.innerHTML = extItems.length ? extItems.map((E) => `<div class="ext-info"><div class="fp-name"><span class="swatch" style="background:${extSwatch(E)}"></span>${escHtml(E.name)}</div>`
         + (E.description ? `<div>${escHtml(E.description)}</div>` : '')
         + `<div class="hint">出典：${E.attribution || '（記載なし）'}</div></div>`).join('') : '<p>外部データはありません。</p>';
     }
