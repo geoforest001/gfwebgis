@@ -230,7 +230,7 @@ body.panel-closed #toggle { display: block; }
     <button id="btn-hide" type="button" title="パネルを閉じる">閉じる</button>
   </header>
 
-  <details>
+  <details open>
     <summary><span>地図</span><button type="button" class="info-btn" data-info="map" aria-label="地図の説明" title="説明">ⓘ</button></summary>
     <div class="sec">
       <div class="row"><label for="sel-base">背景地図</label><select id="sel-base"></select></div>
@@ -729,7 +729,7 @@ const DEFAULTS = {
   dem: 'qchizu', sigma_meter: 3.0, radius_meter: 100.0, flat_slope: 0.0,
   color_mode: 'class', vmin: 0.0, vmax: 0.06, mid_pos: 0.5, thr_low: 0.02, thr_high: 0.04,
   scale_auto: true, scale_exp: 0.15, opacity: 0.2, basemap: 'pale', use_gpu: true,
-  show_shc: true, show_cs: false, cs_multiply: false, cs_sigma: 3.0,   // cs_sigma: CS立体図の平滑化σ[m]（1〜10）
+  show_shc: false, show_cs: true, cs_multiply: false, cs_sigma: 3.0,   // cs_sigma: CS立体図の平滑化σ[m]（1〜10）
   bar_custom: false, bar_max: 0.1,   // 配色スライドバーの上限を変える（0.06〜1）
   // 道路（地理院 最適化ベクトルタイル RdCL）
   show_road: false, road_color: '#ffd400', road_width: 1.0, road_tunnel_opa: 0.35,
@@ -2388,7 +2388,7 @@ const ui = (() => {
     const structural = zoomCap(P) !== zoomCap(old) || P.dem !== old.dem;   // 出典表示も切り替える
     if (P.use_gpu !== old.use_gpu) { valCache.clear(); timing.gpu.n = timing.cpu.n = 0; }   // 計算し直して違いを確かめられるように
     const changed = Object.keys(DEFAULTS).some((k) => !['opacity', 'basemap', 'show_shc', 'show_cs', 'cs_multiply', 'cs_sigma', 'bar_custom', 'bar_max', ...ROAD_KEYS].includes(k) && P[k] !== old[k]);
-    if (ROAD_KEYS.some((k) => P[k] !== old[k])) updateRoadLayers();
+    if (ROAD_KEYS.some((k) => P[k] !== old[k])) { updateRoadLayers(); scheduleBuffers(); }   // 外部データで道路を隠す設定も合わせ直す
     if (structural) { state.ver++; addShcLayer(); }
     else if (changed) refreshShc();
     if (P.opacity !== old.opacity && map.getLayer('shc')) map.setPaintProperty('shc', 'raster-opacity', P.opacity);
@@ -3479,6 +3479,20 @@ function redrawBuffers() {
     }
     drawBuffer(E.id, lines, E.style.bufferDist);
   }
+  syncExtRoadMasks();
+}
+/* 外部データの線と重なる地理院の道路を隠す（ファイル読み込みと同じ仕組み）。
+ * 表示中のタイルの線を使うので、地図を動かし終えたときとタイルが届いたときに登録し直す。広域（表示 ZL11 未満）では隠さない */
+const EXT_MASK_MINZOOM = 10;                 // MapLibre のズーム（表示 ZL11）
+function syncExtRoadMasks() {
+  for (const E of extItems) {
+    if (!E.roadMask) continue;
+    const st = E.style, on = E.kind === 'vector' && E.visible && st.roadMask && state.P.show_road && map.getZoom() >= EXT_MASK_MINZOOM;
+    if (!on) { if (roadMasks.has(E.id)) setRoadMask(E.id, null); continue; }
+    const lines = [];
+    for (const sl of E.vlayers || []) for (const f of map.querySourceFeatures(E.id, { sourceLayer: sl })) lines.push(...lineParts(f.geometry));
+    setRoadMask(E.id, lines, st.maskDist, st.maskAngle);
+  }
 }
 let bufTimer = 0;
 function scheduleBuffers(ms = 120) { clearTimeout(bufTimer); bufTimer = setTimeout(redrawBuffers, ms); }
@@ -3939,17 +3953,19 @@ function featurePopupHtml(point) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════
- * 外部データ（data/list.json に書かれた PMTiles）
+ * 外部データ（external_data.json に書かれた PMTiles。PMTiles は data/ の中）
  * 一覧はページを開いたときに読み、各データはチェックを入れたときに初めて読み込む。
  * ベクタ（MVT）かラスタかは PMTiles のヘッダで判定し、ベクタは中のレイヤをすべて表示する。
  * ════════════════════════════════════════════════════════════════════════ */
-const EXT_BASE = 'data/';
+const EXT_LIST = 'external_data.json';                // 外部データの一覧（index.html と同じ場所）
+const EXT_BASE = 'data/';                    // PMTiles の置き場所（file にフォルダや URL を書いた場合はそれに従う）
 const MM_PX = 96 / 25.4;                     // 1mm の画素数（画面の 96dpi 換算。QGIS の mm 指定に合わせる）
-/* 表示の初期値。list.json の "style" で上書きできる（書かなかった項目はこの値）。
+/* 表示の初期値。external_data.json の "style" で上書きできる（書かなかった項目はこの値）。
  * fill: 面の塗り（'solid' 塗りつぶし / 'hatch' 斜線 / 'none' なし）、fillOpacity: 面の塗りの濃さ[%] */
 const EXT_STYLE_DEFAULT = { width: 4, opacity: 100, casing: true, casingColor: '#ffffff', casingWidth: 1,
                             fill: 'solid', fillOpacity: 15, hatchSpacing: 2, hatchWidth: 0.3,
-                            buffer: false, bufferDist: 20, bufferOpa: 50 };   // 線のバッファ: 表示・片側の幅[m]・不透明度[%]   // 斜線の間隔・太さ[mm]
+                            buffer: false, bufferDist: 20, bufferOpa: 50,
+                            roadMask: false, maskDist: 20, maskAngle: 30 };   // 地理院の道路の重なる区間を隠す（external_data.json で "roadMask": true のデータだけ）   // 線のバッファ: 表示・片側の幅[m]・不透明度[%]   // 斜線の間隔・太さ[mm]
 function extStyleFrom(v, color) {
   const st = { color, ...EXT_STYLE_DEFAULT }, o = v && typeof v === 'object' ? v : {};
   const hex = (x) => /^#[0-9a-f]{6}$/i.test(String(x));
@@ -4010,23 +4026,23 @@ const mapLoaded = new Promise((r) => { if (map.loaded()) r(); else map.once('loa
 async function loadExtList() {
   const msg = $('ext-msg');
   try {
-    const res = await fetch(EXT_BASE + 'list.json', { cache: 'no-cache' });
+    const res = await fetch(EXT_LIST, { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const list = await res.json();
     if (!Array.isArray(list)) throw new Error('一覧の形式が違います');
     list.filter((x) => x && typeof x.file === 'string').forEach((x, i) => {
-      const url = new URL(EXT_BASE + x.file, location.href).href;
-      extItems.push({ id: `ext-${i}`, name: String(x.name || x.file), file: x.file, url, attribution: typeof x.attribution === 'string' ? x.attribution : '', description: typeof x.description === 'string' || Array.isArray(x.description) ? x.description : '', color: catColor(i),
+      const url = new URL(/^https?:\/\/|\//.test(x.file) ? x.file : EXT_BASE + x.file, location.href).href;   // ファイル名だけなら data/ の中
+      extItems.push({ id: `ext-${i}`, name: String(x.name || x.file), file: x.file, url, attribution: typeof x.attribution === 'string' ? x.attribution : '', description: typeof x.description === 'string' || Array.isArray(x.description) ? x.description : '', roadMask: x.roadMask === true, color: catColor(i),
                       style: extStyleFrom(x.style, catColor(i)), visible: false, kind: null,
                       layerIds: [], pickIds: [], bbox: null, info: '未読み込み' });
     });
-    // 保存した並びに合わせる（保存に無いデータは list.json の順で後ろに）
+    // 保存した並びに合わせる（保存に無いデータは external_data.json の順で後ろに）
     const saved = loadExtOrder(), rank = (E, i) => (saved.includes(E.file) ? saved.indexOf(E.file) : saved.length + i);
     const idx = new Map(extItems.map((E, i) => [E, i]));
     extItems.sort((a, b) => rank(a, idx.get(a)) - rank(b, idx.get(b)));
     msg.textContent = extItems.length ? '' : '外部データはありません。';
   } catch (e) {
-    msg.textContent = `外部データの一覧（${EXT_BASE}list.json）を読み込めません（${e.message || e}）`
+    msg.textContent = `外部データの一覧（${EXT_LIST}）を読み込めません（${e.message || e}）`
       + (location.protocol === 'file:' ? '\nパソコン上で直接開いた場合（file://）は読み込めません。Web サーバーに置いて開いてください。' : '');
   }
   renderExtList();
@@ -4047,7 +4063,7 @@ async function loadExtItem(E) {
   E.bbox = [h.minLon, h.minLat, h.maxLon, h.maxLat];
   const tiles = [`pmtiles://${E.url}/{z}/{x}/{y}`];
   const src = { tiles, minzoom: h.minZoom, maxzoom: h.maxZoom, bounds: E.bbox };
-  // 出典: list.json の attribution を優先し、無ければ PMTiles の中の出典を使う。表示中のデータの出典だけが地図右下に出る
+  // 出典: external_data.json の attribution を優先し、無ければ PMTiles の中の出典を使う。表示中のデータの出典だけが地図右下に出る
   if (E.attribution || meta.attribution) src.attribution = E.attribution || String(meta.attribution);
   const before = beforeIdFor('#ext');
   if (type === 'mvt') {
@@ -4163,6 +4179,11 @@ function extSettingsHtml(E) {
       + `<div class="srow full"><label class="check"><input type="checkbox" data-k="buffer" ${st.buffer ? 'checked' : ''}>バッファ</label></div>`
       + `<div class="srow sub"><span>幅</span><input type="range" min="1" max="100" step="1" data-k="bufferDist" value="${st.bufferDist}" ${st.buffer ? '' : 'disabled'}><span class="sval">片側 ${st.bufferDist}m</span></div>`
       + `<div class="srow sub"><span>不透明度</span><input type="range" min="0" max="100" step="5" data-k="bufferOpa" value="${st.bufferOpa}" ${st.buffer ? '' : 'disabled'}><span class="sval">${st.bufferOpa}%</span></div>`;
+    if (g.line && E.roadMask) h += ''
+      + `<div class="srow full"><label class="check"><input type="checkbox" data-k="roadMask" ${st.roadMask ? 'checked' : ''}>地理院の道路の重なる区間を隠す</label></div>`
+      + `<div class="srow sub"><span>幅</span><span class="inline"><input type="number" class="num3" data-k="maskDist" min="1" max="50" step="1" value="${st.maskDist}" ${st.roadMask ? '' : 'disabled'}>m（左右それぞれ）</span></div>`
+      + `<div class="srow sub"><span>向きの差</span><span class="inline"><input type="number" class="num3" data-k="maskAngle" min="5" max="90" step="5" value="${st.maskAngle}" ${st.roadMask ? '' : 'disabled'}>° 以内</span></div>`
+      + `<div class="hint" style="padding-left:1.4em">地理院道路情報を表示し、表示 ZL11 以上のときに効きます。向きの差が大きい道（分かれ道・交差する道）は隠しません。</div>`;
     if (g.poly) h += ''
       + `<div class="srow"><span>面の塗り</span><select data-k="fill">${[['solid', '塗りつぶし'], ['hatch', '斜線'], ['none', 'なし']].map(([v, t]) => `<option value="${v}" ${st.fill === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`
       + `<div class="srow"><span>面の濃さ</span><input type="range" min="0" max="100" step="5" data-k="fillOpacity" value="${st.fillOpacity}" ${st.fill === 'none' ? 'disabled' : ''}><span class="sval">${st.fillOpacity}%</span></div>`
@@ -4189,6 +4210,14 @@ function renderExtList() {
         if (k === 'casing') {
           E.style.casing = el.checked;
           for (const q of ['casingColor', 'casingWidth']) box.querySelector(`[data-k=${q}]`).disabled = !el.checked;
+        } else if (k === 'roadMask') {
+          E.style.roadMask = el.checked;
+          for (const q of ['maskDist', 'maskAngle']) box.querySelector(`[data-k=${q}]`).disabled = !el.checked;
+        } else if (k === 'maskDist' || k === 'maskAngle') {
+          const [lo, hi] = k === 'maskDist' ? [1, 50] : [5, 90];
+          const v = Number(el.value);
+          if (!Number.isFinite(v) || el.value === '') return;   // 入力の途中は待つ
+          E.style[k] = clamp(Math.round(v), lo, hi);
         } else if (k === 'buffer') {
           E.style.buffer = el.checked;
           for (const q of ['bufferDist', 'bufferOpa']) box.querySelector(`[data-k=${q}]`).disabled = !el.checked;
@@ -4257,7 +4286,7 @@ function infoHtml(d) {
   }
   return h;
 }
-/** 外部データ1件の説明（list.json の name・description・attribution と、読み込み済みならデータの情報） */
+/** 外部データ1件の説明（external_data.json の name・description・attribution と、読み込み済みならデータの情報） */
 function showExtInfo(E) {
   const dlg = $('info-dlg'), body = $('info-body');
   $('info-dlg-title').textContent = E.name;
@@ -4282,7 +4311,7 @@ async function showInfo(key) {
     $('info-dlg-title').textContent = d.title || '説明';
     // {{標高データの出典}} は、今選んでいる標高データの出典（地図右下と同じ文）に置き換える
     body.innerHTML = infoHtml(d).replaceAll('{{標高データの出典}}', demCredit(state.P.dem));
-    const box = body.querySelector('[data-ext-list]');   // 外部データの一覧（list.json から）
+    const box = body.querySelector('[data-ext-list]');   // 外部データの一覧（external_data.json から）
     if (box) {
       box.innerHTML = extItems.length ? extItems.map((E) => `<div class="ext-info"><div class="fp-name"><span class="swatch" style="background:${extSwatch(E)}"></span>${escHtml(E.name)}</div>`
         + (E.description ? `<div>${escHtml(E.description)}</div>` : '')
