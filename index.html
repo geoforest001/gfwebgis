@@ -73,6 +73,7 @@ input.num3 { width: 4.5em; min-width: 4.5em; flex: none; }   /* 数字3桁が切
 .road-opts input[type=range] { width: 0; flex: 1 1 auto; min-width: 4em; }
 .road-opts input[type=color] { width: 3em; height: 1.8em; padding: 0 2px; }
 .road-opts .rv { min-width: 3.2em; text-align: right; }
+.road-opts.sub-opts { padding-left: 1.4em; }   /* チェック項目の下の設定は字下げ */
 .check { display: flex; gap: 6px; align-items: flex-start; }
 .check input { margin-top: 3px; }
 input[type=number], select {
@@ -324,6 +325,26 @@ body.panel-closed #toggle { display: block; }
         <div class="hint">線の種類: 道路＝実線、庭園路＝細い実線、徒歩道＝破線、石段＝点線。庭園路・徒歩道・石段は表示 ZL12 以上で表示されます。</div>
         <div class="inline"><button id="btn-road-reset" type="button">道路の設定を初期値に戻す</button></div>
       </div>
+    </div>
+  </details>
+
+  <details>
+    <summary><span>その他</span><button type="button" class="info-btn" data-info="gsio" aria-label="その他の説明" title="説明">ⓘ</button></summary>
+    <div class="sec">
+      <label class="check"><input id="chk-adm" type="checkbox">市町村境界</label>
+      <div class="road-opts sub-opts">
+        <div class="row"><label for="clr-adm">線の色</label><input id="clr-adm" type="color"></div>
+        <div class="row"><label for="rng-adm-w">線の太さ</label><div class="inline"><input id="rng-adm-w" type="range" min="50" max="400" step="25"><span id="lb-adm-w" class="rv"></span></div></div>
+        <div class="row"><label for="rng-adm-opa">不透明度</label><div class="inline"><input id="rng-adm-opa" type="range" min="0" max="100" step="5"><span id="lb-adm-opa" class="rv"></span></div></div>
+      </div>
+      <label class="check"><input id="chk-admname" type="checkbox">市町村名</label>
+      <label class="check"><input id="chk-bld" type="checkbox">建物</label>
+      <div class="road-opts sub-opts">
+        <div class="row"><label for="clr-bld-fill">塗りの色</label><input id="clr-bld-fill" type="color"></div>
+        <div class="row"><label for="clr-bld-line">輪郭の色</label><input id="clr-bld-line" type="color"></div>
+        <div class="row"><label for="rng-bld-opa">不透明度</label><div class="inline"><input id="rng-bld-opa" type="range" min="0" max="100" step="5"><span id="lb-bld-opa" class="rv"></span></div></div>
+      </div>
+      <div class="hint">市町村境界は都府県界を太く、市区町村界を細い破線で表示します。建物は拡大したとき（おおむね表示 ZL14 以上）に表示されます。</div>
     </div>
   </details>
 
@@ -690,6 +711,9 @@ if (IS_MOBILE) {
 const EARTH_CIRC = 2 * Math.PI * 6378137.0, ORIGIN_SHIFT = EARTH_CIRC / 2;
 const AUTO_PCT = [2, 98];
 const GSI = 'https://cyberjapandata.gsi.go.jp/xyz/';
+// 文字（ラベル）の字形。地理院の最適化ベクトルタイルのスタイルと同じもの
+const GSI_GLYPHS = 'https://gsi-cyberjapan.github.io/optimal_bvmap/glyphs/{fontstack}/{range}.pbf';
+const GSI_FONT = ['NotoSansJP-Regular'];
 
 // ズームはすべて 256 画素タイル基準。Q地図は 512 画素タイル（ZL16 まで）なので、
 // 256 画素基準では ZL17 まで（512 画素の1枚 = 1つ上のズームの 256 画素タイル 2×2 枚）。
@@ -735,8 +759,13 @@ const DEFAULTS = {
   show_road: false, road_color: '#ffd400', road_width: 1.0, road_tunnel_opa: 0.35,
   road_casing: true, road_casing_color: '#333333', road_casing_opa: 0.7,
   road_k0: true, road_k1: true, road_k2: true, road_k3: true,   // 道路・庭園路・徒歩道・石段
+  // 地理院情報その他（同じ最適化ベクトルタイル）: 市町村境界・市町村名・建物
+  show_adm: false, adm_color: '#7b2fbe', adm_width: 1.5, adm_opa: 1,
+  show_admname: false,
+  show_bld: false, bld_fill: '#cfcfcf', bld_line: '#666666', bld_opa: 0.8,
 };
 const ROAD_KEYS = Object.keys(DEFAULTS).filter((k) => k.startsWith('road_') || k === 'show_road');
+const GSIO_KEYS = ['show_adm', 'adm_color', 'adm_width', 'adm_opa', 'show_admname', 'show_bld', 'bld_fill', 'bld_line', 'bld_opa'];
 const STORE_KEY = 'gfwebgis_params_v1';   // 設定の保存名（同じドメインの SHC ビューアと分ける）
 const BAR_MAX = 0.06, BAR_MAX_LIMIT = 1, BAR_STEP = 0.0001;   // 配色スライドバーの上限（既定・変更時の最大）と刻み
 const barMax = (P) => (P.bar_custom ? P.bar_max : BAR_MAX);
@@ -777,6 +806,11 @@ function normalize(p) {
   q.road_width = clamp(num(q.road_width, d.road_width), 0.5, 3);
   q.road_tunnel_opa = clamp(num(q.road_tunnel_opa, d.road_tunnel_opa), 0, 1);
   q.road_casing_opa = clamp(num(q.road_casing_opa, d.road_casing_opa), 0, 1);
+  for (const k of ['show_adm', 'show_admname', 'show_bld']) q[k] = !!q[k];
+  for (const k of ['adm_color', 'bld_fill', 'bld_line']) q[k] = hex(q[k], d[k]);
+  q.adm_width = clamp(num(q.adm_width, d.adm_width), 0.5, 4);
+  q.adm_opa = clamp(num(q.adm_opa, d.adm_opa), 0, 1);
+  q.bld_opa = clamp(num(q.bld_opa, d.bld_opa), 0, 1);
   return q;
 }
 
@@ -1764,6 +1798,7 @@ const map = new maplibregl.Map({
   style: {
     version: 8,
     sources: {},
+    glyphs: GSI_GLYPHS,                       // 文字（市町村名・ラベル）の字形。漢字・かなはブラウザのフォントで描く
     layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef0ee' } }],
   },
   center: [137.95, 35.83], zoom: 14, hash: true, maxPitch: 60, maxZoom: 21,   // 右クリックのドラッグで傾けると立体表示
@@ -1773,7 +1808,7 @@ map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
 /** レイヤの重なり順（下から）。追加するときは、自分より上にあるべきレイヤのうち最も下のものの直前に入れる */
-const LAYER_ORDER = ['bg', 'base', 'cs', 'shc', '#road', '#ext', '#user', 'export-rect-shadow', 'export-rect'];   // #road: 道路、#ext: 外部データ、#user: 読み込んだファイル
+const LAYER_ORDER = ['bg', 'base', 'cs', 'shc', '#gsib', '#road', '#gsia', '#ext', '#user', 'export-rect-shadow', 'export-rect'];   // #gsib: 建物、#road: 道路、#gsia: 市町村境界・市町村名、#ext: 外部データ、#user: 読み込んだファイル
 const firstLayerWith = (prefix) => (map.getStyle().layers.find((l) => l.id.startsWith(prefix)) || {}).id;
 const firstUserLayer = () => firstLayerWith('user-');
 const beforeIdFor = (id) => {
@@ -1919,6 +1954,45 @@ function updateRoadLayers() {
     }
   }
   if (masked) scheduleRoadMask(0);
+}
+
+/* ── 地理院情報その他: 同じ最適化ベクトルタイルの市町村境界（AdmBdry）・市町村名（Anno）・建物（BldA） ──
+ * 行政区画界線 vt_code: 1211 都府県界及び北海道総合振興局・振興局界、1212 市区町村界
+ * 注記 vt_code: 110 市区町村 */
+function addGsioLayers() {
+  if (!map.getSource('road')) return;
+  const no17 = ['!=', ['get', 'vt_flag17'], 2], code = ['to-number', ['get', 'vt_code'], 0];
+  const bBefore = beforeIdFor('#gsib');
+  map.addLayer({ id: 'gsib-bld-fill', type: 'fill', source: 'road', 'source-layer': 'BldA', filter: no17, layout: { visibility: 'none' }, paint: {} }, bBefore);
+  map.addLayer({ id: 'gsib-bld-line', type: 'line', source: 'road', 'source-layer': 'BldA', filter: no17, layout: { visibility: 'none' }, paint: { 'line-width': 0.6 } }, bBefore);
+  const aBefore = beforeIdFor('#gsia');
+  map.addLayer({ id: 'gsia-adm-pref', type: 'line', source: 'road', 'source-layer': 'AdmBdry', filter: ['==', code, 1211],
+                 layout: { visibility: 'none', 'line-join': 'round' }, paint: {} }, aBefore);
+  map.addLayer({ id: 'gsia-adm-city', type: 'line', source: 'road', 'source-layer': 'AdmBdry', filter: ['==', code, 1212],
+                 layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-dasharray': [4, 2] } }, aBefore);
+  map.addLayer({ id: 'gsia-admname', type: 'symbol', source: 'road', 'source-layer': 'Anno', filter: ['all', ['==', code, 110], no17],
+                 layout: { visibility: 'none', 'text-field': ['get', 'vt_text'], 'text-font': GSI_FONT, 'text-size': 14, 'text-max-width': 20 },
+                 paint: { 'text-halo-color': '#ffffff', 'text-halo-width': 2 } }, aBefore);
+  updateGsioLayers();
+}
+function updateGsioLayers() {
+  const P = state.P;
+  if (!map.getLayer('gsia-adm-city')) return;
+  const vis = (on) => (on ? 'visible' : 'none');
+  map.setLayoutProperty('gsib-bld-fill', 'visibility', vis(P.show_bld));
+  map.setLayoutProperty('gsib-bld-line', 'visibility', vis(P.show_bld));
+  map.setPaintProperty('gsib-bld-fill', 'fill-color', P.bld_fill);
+  map.setPaintProperty('gsib-bld-fill', 'fill-opacity', P.bld_opa);
+  map.setPaintProperty('gsib-bld-line', 'line-color', P.bld_line);
+  map.setPaintProperty('gsib-bld-line', 'line-opacity', P.bld_opa);
+  for (const [id, mul] of [['gsia-adm-pref', 1.8], ['gsia-adm-city', 1]]) {   // 都府県界は太く
+    map.setLayoutProperty(id, 'visibility', vis(P.show_adm));
+    map.setPaintProperty(id, 'line-color', P.adm_color);
+    map.setPaintProperty(id, 'line-width', P.adm_width * mul);
+    map.setPaintProperty(id, 'line-opacity', P.adm_opa);
+  }
+  map.setLayoutProperty('gsia-admname', 'visibility', vis(P.show_admname));
+  map.setPaintProperty('gsia-admname', 'text-color', P.adm_color);
 }
 
 /* ── 読み込んだ線データと重なる地理院の道路の区間を隠す ──
@@ -2305,12 +2379,17 @@ const ui = (() => {
     for (const el of document.querySelectorAll('.barmax')) el.textContent = String(BM);
   }
   const CHK = { 'chk-barmax': 'bar_custom', 'chk-scale': 'scale_auto', 'chk-gpu': 'use_gpu', 'chk-shc': 'show_shc', 'chk-cs': 'show_cs', 'chk-cs-mul': 'cs_multiply',
-                'chk-road': 'show_road', 'chk-road-cas': 'road_casing', 'chk-rk-0': 'road_k0', 'chk-rk-1': 'road_k1', 'chk-rk-2': 'road_k2', 'chk-rk-3': 'road_k3' };
-  const SEL = { 'sel-dem': 'dem', 'sel-base': 'basemap', 'clr-road': 'road_color', 'clr-road-cas': 'road_casing_color' };
+                'chk-road': 'show_road', 'chk-road-cas': 'road_casing', 'chk-rk-0': 'road_k0', 'chk-rk-1': 'road_k1', 'chk-rk-2': 'road_k2', 'chk-rk-3': 'road_k3',
+                'chk-adm': 'show_adm', 'chk-admname': 'show_admname', 'chk-bld': 'show_bld' };
+  const SEL = { 'sel-dem': 'dem', 'sel-base': 'basemap', 'clr-road': 'road_color', 'clr-road-cas': 'road_casing_color',
+                'clr-adm': 'adm_color', 'clr-bld-fill': 'bld_fill', 'clr-bld-line': 'bld_line' };
   // スライドバー（表示は % または倍）: [パラメータ, 表示ラベル, 表示の形]
   const RNG = { 'rng-road-w': ['road_width', 'lb-road-w', (v) => `×${(v / 100).toFixed(1)}`],
                 'rng-road-tun': ['road_tunnel_opa', 'lb-road-tun', (v) => `${v}%`],
-                'rng-road-cas': ['road_casing_opa', 'lb-road-cas', (v) => `${v}%`] };
+                'rng-road-cas': ['road_casing_opa', 'lb-road-cas', (v) => `${v}%`],
+                'rng-adm-w': ['adm_width', 'lb-adm-w', (v) => `${(v / 100).toFixed(2).replace(/0$/, '')}px`],
+                'rng-adm-opa': ['adm_opa', 'lb-adm-opa', (v) => `${v}%`],
+                'rng-bld-opa': ['bld_opa', 'lb-bld-opa', (v) => `${v}%`] };
   const writeRng = (P) => { for (const [id, [k, lb, f]] of Object.entries(RNG)) { $(id).value = Math.round(P[k] * 100); $(lb).textContent = f(Number($(id).value)); } };
 
   function write(P) {
@@ -2349,6 +2428,8 @@ const ui = (() => {
     $('chk-cs-mul').disabled = $('rng-cs-sigma').disabled = !P.show_cs;
     $('num-barmax').disabled = !P.bar_custom;
     $('clr-road-cas').disabled = $('rng-road-cas').disabled = !P.road_casing;
+    $('clr-adm').disabled = $('rng-adm-w').disabled = $('rng-adm-opa').disabled = !P.show_adm;
+    $('clr-bld-fill').disabled = $('clr-bld-line').disabled = $('rng-bld-opa').disabled = !P.show_bld;
 
     paintBars(P);
     const f = P.scale_auto ? '最大ズームでの値です。広域表示では解像度補正の係数を掛けて使います。' : '';
@@ -2387,8 +2468,9 @@ const ui = (() => {
     if (P.show_shc !== old.show_shc && map.getLayer('shc')) map.setLayoutProperty('shc', 'visibility', P.show_shc ? 'visible' : 'none');
     const structural = zoomCap(P) !== zoomCap(old) || P.dem !== old.dem;   // 出典表示も切り替える
     if (P.use_gpu !== old.use_gpu) { valCache.clear(); timing.gpu.n = timing.cpu.n = 0; }   // 計算し直して違いを確かめられるように
-    const changed = Object.keys(DEFAULTS).some((k) => !['opacity', 'basemap', 'show_shc', 'show_cs', 'cs_multiply', 'cs_sigma', 'bar_custom', 'bar_max', ...ROAD_KEYS].includes(k) && P[k] !== old[k]);
-    if (ROAD_KEYS.some((k) => P[k] !== old[k])) { updateRoadLayers(); scheduleBuffers(); }   // 外部データで道路を隠す設定も合わせ直す
+    const changed = Object.keys(DEFAULTS).some((k) => !['opacity', 'basemap', 'show_shc', 'show_cs', 'cs_multiply', 'cs_sigma', 'bar_custom', 'bar_max', ...ROAD_KEYS, ...GSIO_KEYS].includes(k) && P[k] !== old[k]);
+    if (ROAD_KEYS.some((k) => P[k] !== old[k])) { updateRoadLayers(); scheduleBuffers(); }
+    if (GSIO_KEYS.some((k) => P[k] !== old[k])) updateGsioLayers();   // 外部データで道路を隠す設定も合わせ直す
     if (structural) { state.ver++; addShcLayer(); }
     else if (changed) refreshShc();
     if (P.opacity !== old.opacity && map.getLayer('shc')) map.setPaintProperty('shc', 'raster-opacity', P.opacity);
@@ -2402,7 +2484,7 @@ const ui = (() => {
   for (const id of ['mode-grad', 'mode-class']) $(id).addEventListener('change', apply);
   // 道路の設定: 色・スライドバーは動かしている間も地図に反映する（線の見た目だけなので軽い）
   for (const [id, [, lb, f]] of Object.entries(RNG)) $(id).addEventListener('input', () => { $(lb).textContent = f(Number($(id).value)); apply(); });
-  for (const id of ['clr-road', 'clr-road-cas']) $(id).addEventListener('input', apply);
+  for (const id of ['clr-road', 'clr-road-cas', 'clr-adm', 'clr-bld-fill', 'clr-bld-line']) $(id).addEventListener('input', apply);
   // 見出しのチェックボックスを押したときはメニューを開閉しない
   for (const inp of document.querySelectorAll('summary .sum-title input')) {
     inp.addEventListener('click', () => { const d = inp.closest('details'), o = d.open; setTimeout(() => { d.open = o; }, 0); });
@@ -3388,7 +3470,7 @@ function addVectorLayer(name, fc) {
   map.addLayer({ id: `${id}-point`, type: 'circle', source: id, filter: geom(['Point', 'MultiPoint']), paint: { 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, before);
   // ラベル（フォントのサーバーは使わず、ブラウザのフォントで描く）
   map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, layout: { visibility: 'none', 'text-field': '', 'text-size': 12,
-                 'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-max-width': 12, 'symbol-placement': 'point' },
+                 'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-max-width': 12, 'symbol-placement': 'point', 'text-font': GSI_FONT },
                  paint: { 'text-color': '#1d2622', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 } }, before);
   const L = { id, name, kind: 'vector', color, layerIds: [`${id}-bufimg`, `${id}-fill`, `${id}-case`, `${id}-line`, `${id}-point`, `${id}-label`], bbox: bboxOf(fc), visible: true,
               info: `${fc.features.length.toLocaleString()} 件`, fc, fields: fieldsOf(fc),
@@ -4345,6 +4427,7 @@ map.on('load', () => {
   addCsLayer();
   addShcLayer();
   addRoadLayers();
+  addGsioLayers();
   addTerrainSource();
   ui.updateColors();
   updateStatus();
