@@ -170,18 +170,27 @@ pre.result { margin: 0; font: 12px/1.45 var(--mono); white-space: pre-wrap; colo
   width: min(440px, calc(100vw - 32px)); padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--panel); color: var(--fg); font: 13px/1.5 var(--font); box-shadow: 0 8px 30px rgba(0,0,0,.3);
 }
-#exp-dlg::backdrop, #crs-dlg::backdrop, #notes-dlg::backdrop { background: rgba(0,0,0,.25); }
-#notes-dlg {
+#exp-dlg::backdrop, #crs-dlg::backdrop, #notes-dlg::backdrop, #info-dlg::backdrop { background: rgba(0,0,0,.25); }
+#notes-dlg, #info-dlg {
   width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--panel); color: var(--fg); font: 13px/1.6 var(--font); box-shadow: 0 8px 30px rgba(0,0,0,.3);
 }
-#notes-dlg[open] { display: flex; flex-direction: column; }
-#notes-dlg .dlg-head { position: sticky; top: 0; }
-#notes-body { overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
-#notes-body h3 { font-size: 13px; margin: 12px 0 2px; padding-bottom: 2px; border-bottom: 1px solid var(--line); }
-#notes-body h3:first-child { margin-top: 0; }
-#notes-body ul { margin: 4px 0 0; padding-left: 1.3em; }
-#notes-body li { margin: 2px 0; }
+#notes-dlg[open], #info-dlg[open] { display: flex; flex-direction: column; }
+#notes-dlg .dlg-head, #info-dlg .dlg-head { position: sticky; top: 0; }
+#notes-body, #info-body { overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+#notes-body h3, #info-body h3 { font-size: 13px; margin: 12px 0 2px; padding-bottom: 2px; border-bottom: 1px solid var(--line); }
+#notes-body h3:first-child, #info-body h3:first-child { margin-top: 0; }
+#notes-body ul, #info-body ul { margin: 4px 0 0; padding-left: 1.3em; }
+#notes-body li, #info-body li { margin: 2px 0; }
+#info-body p { margin: 4px 0; }
+#info-body h2 { font-size: 13px; margin: 12px 0 2px; padding-bottom: 2px; border-bottom: 1px solid var(--line); }
+#info-body h2:first-child { margin-top: 0; }
+#info-body .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+#info-body .ext-info { margin: 6px 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; }
+#info-body .ext-info .fp-name { margin: 0; }
+#info-body .ext-info .hint { margin-top: 2px; }
+.info-btn { margin-left: auto; margin-right: 6px; border: none; background: none; padding: 0 4px; font-size: 15px; line-height: 1.2; color: var(--accent); cursor: pointer; }
+.info-btn:hover { background: var(--bg); border-radius: 4px; }
 #crs-dlg { width: min(460px, calc(100vw - 32px)); padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--panel); color: var(--fg); font: 13px/1.5 var(--font); box-shadow: 0 8px 30px rgba(0,0,0,.3); }
 #crs-dlg .sec { display: grid; gap: 8px; }
@@ -219,7 +228,7 @@ body.panel-closed #toggle { display: block; }
   </header>
 
   <details>
-    <summary>地図</summary>
+    <summary><span>地図</span><button type="button" class="info-btn" data-info="map" aria-label="地図の説明" title="説明">ⓘ</button></summary>
     <div class="sec">
       <div class="row"><label for="sel-base">背景地図</label><select id="sel-base"></select></div>
       <div class="row"><label for="sel-dem">標高データ</label><select id="sel-dem"></select></div>
@@ -228,7 +237,7 @@ body.panel-closed #toggle { display: block; }
   </details>
 
   <details>
-    <summary><span class="sum-title"><input id="chk-shc" type="checkbox" aria-label="SHC を表示する" title="表示する">SHC</span></summary>
+    <summary><span class="sum-title"><input id="chk-shc" type="checkbox" aria-label="SHC を表示する" title="表示する">SHC</span><button type="button" class="info-btn" data-info="shc" aria-label="SHCの説明" title="説明">ⓘ</button></summary>
     <div class="sec">
       <div class="row"><label for="rng-opa">不透明度</label><div class="inline"><input id="rng-opa" type="range" min="0" max="100" step="1"><span id="lb-opa" style="min-width:3em;text-align:right"></span></div></div>
       <div class="row"><label for="num-radius">検索半径 [m]</label><input id="num-radius" type="number" min="10" max="200" step="10"></div>
@@ -287,7 +296,7 @@ body.panel-closed #toggle { display: block; }
   </details>
 
   <details>
-    <summary><span class="sum-title"><input id="chk-cs" type="checkbox" aria-label="CS立体図を表示する" title="表示する">CS立体図</span></summary>
+    <summary><span class="sum-title"><input id="chk-cs" type="checkbox" aria-label="CS立体図を表示する" title="表示する">CS立体図</span><button type="button" class="info-btn" data-info="cs" aria-label="CS立体図の説明" title="説明">ⓘ</button></summary>
     <div class="sec">
       <label class="check"><input id="chk-cs-mul" type="checkbox">乗算で重ねる</label>
       <div class="row"><label for="rng-cs-sigma">平滑化 σ</label><div class="inline"><input id="rng-cs-sigma" type="range" min="1" max="10" step="0.5"><span id="lb-cs-sigma" style="min-width:3.5em;text-align:right"></span></div></div>
@@ -296,7 +305,7 @@ body.panel-closed #toggle { display: block; }
   </details>
 
   <details>
-    <summary><span class="sum-title"><input id="chk-road" type="checkbox" aria-label="地理院道路情報を表示する" title="表示する">地理院道路情報</span></summary>
+    <summary><span class="sum-title"><input id="chk-road" type="checkbox" aria-label="地理院道路情報を表示する" title="表示する">地理院道路情報</span><button type="button" class="info-btn" data-info="road" aria-label="地理院道路情報の説明" title="説明">ⓘ</button></summary>
     <div class="sec">
       <div id="road-opts" class="road-opts">
         <div class="row"><span>表示する区分</span><div class="inline">
@@ -316,7 +325,7 @@ body.panel-closed #toggle { display: block; }
   </details>
 
   <details>
-    <summary>外部データ</summary>
+    <summary><span>外部データ</span><button type="button" class="info-btn" data-info="ext" aria-label="外部データの説明" title="説明">ⓘ</button></summary>
     <div class="sec">
       <ul id="ext-list" class="file-list"></ul>
       <div class="hint">≡ をドラッグすると重ね順を変えられます（上にあるものほど地図の上に表示。並びはこのブラウザに保存）。</div>
@@ -358,6 +367,10 @@ body.panel-closed #toggle { display: block; }
       <button id="crs-ok" type="button" class="primary">この座標系で表示</button>
     </div>
   </div>
+</dialog>
+<dialog id="info-dlg" aria-labelledby="info-dlg-title">
+  <div class="dlg-head"><h2 id="info-dlg-title">説明</h2><button id="btn-info-close" type="button" aria-label="閉じる">×</button></div>
+  <div id="info-body"></div>
 </dialog>
 <dialog id="notes-dlg" aria-labelledby="notes-dlg-title">
   <div class="dlg-head"><h2 id="notes-dlg-title">ファイル読み込みの注意事項</h2><button id="btn-notes-close" type="button" aria-label="閉じる">×</button></div>
@@ -3839,7 +3852,7 @@ async function loadExtList() {
     if (!Array.isArray(list)) throw new Error('一覧の形式が違います');
     list.filter((x) => x && typeof x.file === 'string').forEach((x, i) => {
       const url = new URL(EXT_BASE + x.file, location.href).href;
-      extItems.push({ id: `ext-${i}`, name: String(x.name || x.file), file: x.file, url, attribution: typeof x.attribution === 'string' ? x.attribution : '', color: catColor(i),
+      extItems.push({ id: `ext-${i}`, name: String(x.name || x.file), file: x.file, url, attribution: typeof x.attribution === 'string' ? x.attribution : '', description: typeof x.description === 'string' ? x.description : '', color: catColor(i),
                       style: { color: catColor(i), width: 4, opacity: 100, casing: true, casingColor: '#ffffff', casingWidth: 1, casingOpa: 80 }, visible: false, kind: null,
                       layerIds: [], pickIds: [], bbox: null, info: '未読み込み' });
     });
@@ -3986,6 +3999,68 @@ function renderExtList() {
 }
 makeSortable($('ext-list'), (keys) => { reorderByKeys(extItems, keys); saveExtOrder(); restackExt(); });
 loadExtList();
+
+/* ════════════════════════════════════════════════════════════════════════
+ * メニューの説明（ⓘ）。説明文は info.html の <section id="…"> に書く
+ * ════════════════════════════════════════════════════════════════════════ */
+const INFO_URL = 'info.json';
+let infoData = null;
+/** 文の中の **太字** と [文字](URL) を HTML にする（それ以外の記号はそのまま文字として表示） */
+function infoInline(str) {
+  return escHtml(String(str))
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`);
+}
+const infoParas = (t) => (t === undefined ? [] : Array.isArray(t) ? t : [t]).map((x) => `<p>${infoInline(x)}</p>`).join('');
+/** info.json の1項目（title・text・sections）を HTML にする */
+function infoHtml(d) {
+  let h = infoParas(d.text);
+  for (const sec of d.sections || []) {
+    if (sec.heading) h += `<h2>${infoInline(sec.heading)}</h2>`;
+    h += infoParas(sec.text);
+    if (Array.isArray(sec.items)) h += `<ul>${sec.items.map((x) => `<li>${infoInline(x)}</li>`).join('')}</ul>`;
+    if (sec.extList) h += '<div data-ext-list></div>';
+  }
+  return h;
+}
+async function showInfo(key) {
+  const dlg = $('info-dlg'), body = $('info-body');
+  try {
+    if (!infoData) {
+      const res = await fetch(INFO_URL, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      try { infoData = await res.json(); } catch (e) { throw new Error('JSON の書き方に誤りがあります'); }
+    }
+    const d = infoData[key];
+    if (!d) throw new Error(`説明（${key}）がありません`);
+    $('info-dlg-title').textContent = d.title || '説明';
+    body.innerHTML = infoHtml(d);
+    const box = body.querySelector('[data-ext-list]');   // 外部データの一覧（list.json から）
+    if (box) {
+      box.innerHTML = extItems.length ? extItems.map((E) => `<div class="ext-info"><div class="fp-name"><span class="swatch" style="background:${E.style.color}"></span>${escHtml(E.name)}</div>`
+        + (E.description ? `<div>${escHtml(E.description)}</div>` : '')
+        + `<div class="hint">出典：${E.attribution || '（記載なし）'}</div></div>`).join('') : '<p>外部データはありません。</p>';
+    }
+  } catch (e) {
+    $('info-dlg-title').textContent = '説明';
+    body.textContent = `説明（${INFO_URL}）を読み込めません（${e.message || e}）`
+      + (location.protocol === 'file:' ? '。パソコン上で直接開いた場合（file://）は読み込めません。' : '');
+  }
+  for (const a of body.querySelectorAll('a[href]')) { a.target = '_blank'; a.rel = 'noopener'; }
+  if (!dlg.open) dlg.showModal();
+  body.scrollTop = 0;
+}
+for (const b of document.querySelectorAll('.info-btn')) {
+  b.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();          // メニューは開閉しない
+    showInfo(b.dataset.info);
+  });
+}
+{
+  const d = $('info-dlg');
+  $('btn-info-close').addEventListener('click', () => d.close());
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+}
 
 initGpu();
 
