@@ -73,7 +73,14 @@ input.num3 { width: 4.5em; min-width: 4.5em; flex: none; }   /* 数字3桁が切
 .road-opts input[type=range] { width: 0; flex: 1 1 auto; min-width: 4em; }
 .road-opts input[type=color] { width: 3em; height: 1.8em; padding: 0 2px; }
 .road-opts .rv { min-width: 3.2em; text-align: right; }
-.road-opts.sub-opts { padding-left: 1.4em; }   /* チェック項目の下の設定は字下げ */
+.road-opts.sub-opts { padding-left: 1.4em; }
+.share-note { padding: 6px 8px; border: 1px solid var(--accent); border-radius: 4px; font-size: 12px; line-height: 1.5; }
+.share-note a { display: inline-block; margin-top: 2px; }
+.share-url { width: 100%; font-size: 12px; }
+.qr-body { display: grid; justify-items: center; gap: 10px; padding: 12px 14px 14px; }
+.qr-body canvas { max-width: 100%; image-rendering: pixelated; background: #fff; border: 1px solid var(--line); }
+.qr-body .inline { justify-content: center; flex-wrap: wrap; }
+.copyright { text-align: center; font-size: 11.5px; color: var(--muted); padding-top: 4px; border-top: 1px solid var(--line); }   /* チェック項目の下の設定は字下げ */
 .check { display: flex; gap: 6px; align-items: flex-start; }
 .check input { margin-top: 3px; }
 input[type=number], select {
@@ -173,13 +180,13 @@ pre.result { margin: 0; font: 12px/1.45 var(--mono); white-space: pre-wrap; colo
   width: min(440px, calc(100vw - 32px)); padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--panel); color: var(--fg); font: 13px/1.5 var(--font); box-shadow: 0 8px 30px rgba(0,0,0,.3);
 }
-#exp-dlg::backdrop, #crs-dlg::backdrop, #notes-dlg::backdrop, #info-dlg::backdrop { background: rgba(0,0,0,.25); }
-#notes-dlg, #info-dlg {
+#exp-dlg::backdrop, #crs-dlg::backdrop, #notes-dlg::backdrop, #info-dlg::backdrop, #qr-dlg::backdrop { background: rgba(0,0,0,.25); }
+#notes-dlg, #info-dlg, #qr-dlg {
   width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--panel); color: var(--fg); font: 13px/1.6 var(--font); box-shadow: 0 8px 30px rgba(0,0,0,.3);
 }
-#notes-dlg[open], #info-dlg[open] { display: flex; flex-direction: column; }
-#notes-dlg .dlg-head, #info-dlg .dlg-head { position: sticky; top: 0; }
+#notes-dlg[open], #info-dlg[open], #qr-dlg[open] { display: flex; flex-direction: column; }
+#notes-dlg .dlg-head, #info-dlg .dlg-head, #qr-dlg .dlg-head { position: sticky; top: 0; }
 #notes-body, #info-body { overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
 #notes-body h3, #info-body h3 { font-size: 13px; margin: 12px 0 2px; padding-bottom: 2px; border-bottom: 1px solid var(--line); }
 #notes-body h3:first-child, #info-body h3:first-child { margin-top: 0; }
@@ -203,11 +210,55 @@ pre.result { margin: 0; font: 12px/1.45 var(--mono); white-space: pre-wrap; colo
 .dlg-head h2 { font-size: 15px; margin: 0; }
 .dlg-head button { border: none; background: none; font-size: 18px; line-height: 1; padding: 2px 6px; }
 #exp-draw-hint {
-  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; pointer-events: none;
+  position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 3; pointer-events: none;
   max-width: calc(100% - 120px); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
   background: rgba(21,70,176,.92); color: #fff; padding: 6px 12px; border-radius: 4px; font: 13px/1.4 var(--font);
 }
 .warn-text { color: var(--warn); }
+/* 計測ツール（地図上部） */
+.meas-ctrl { position: relative; overflow: visible !important; }
+.maplibregl-ctrl-group button.meas-tool-btn { display: flex; align-items: center; justify-content: center; color: #333; }
+.maplibregl-ctrl-group button.meas-tool-btn.on { background: var(--accent); color: var(--accent-fg); }
+#measure-bar {
+  position: absolute; top: 0; right: calc(100% + 6px); z-index: 3; display: flex; white-space: nowrap;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 1px 4px rgba(0,0,0,.25); overflow: hidden;
+}
+#measure-bar button { border: none; border-radius: 0; background: transparent; padding: 0 12px; height: 29px; width: auto; color: var(--fg); font: 13px var(--font); }
+#measure-bar button + button { border-left: 1px solid var(--line); }
+#measure-bar button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+#measure-info {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 130px);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+  background: var(--panel); border: 1px solid #e6007e; border-radius: 5px; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+  padding: 5px 10px; font-size: 12.5px; font-variant-numeric: tabular-nums;
+}
+#measure-info .mbtns { display: inline-flex; gap: 6px; }
+#measure-info button { padding: 2px 8px; }
+#profile {
+  position: absolute; left: 8px; right: 8px; bottom: 58px; z-index: 3; max-height: calc(100% - 120px);
+  display: flex; flex-direction: column; min-width: 280px; min-height: 160px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.3); padding: 6px 10px 8px;
+}
+#profile[hidden] { display: none; }
+#profile.sized { right: auto; bottom: auto; max-height: none; }          /* 動かした・大きさを変えた後は left/top/width/height で置く */
+#profile.max { left: 8px !important; top: 8px !important; right: 8px; bottom: 34px; width: auto !important; height: auto !important; max-height: none; }
+#profile .prof-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
+#profile.max .prof-head { cursor: default; }
+#profile .prof-head button, #profile .prof-head select, #profile .prof-head label { cursor: pointer; }
+#prof-resize {
+  position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, var(--muted) 50%, var(--muted) 58%, transparent 58%, transparent 70%, var(--muted) 70%, var(--muted) 78%, transparent 78%);
+}
+#profile.max #prof-resize { display: none; }
+#profile .prof-head .grow { flex: 1; }
+#profile .prof-head label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; }
+#profile .prof-head select { width: auto; padding: 1px 4px; }
+#profile .prof-head button { padding: 2px 8px; }
+#prof-wrap { width: 100%; flex: 1 1 0; min-height: 0; overflow: auto; }   /* 高さは枠から決める（中身で変わらない） */
+#profile:not(.sized):not(.max) #prof-wrap { flex: none; max-height: 420px; }
+#profile-canvas { display: block; border-radius: 3px; cursor: crosshair; }
+#profile .prof-line { font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.5; }
+#prof-hover { color: #ff6a00; min-height: 1.5em; }
 #toggle {
   display: none; position: absolute; top: 10px; left: 10px; z-index: 3;
   background: var(--panel); box-shadow: 0 1px 4px rgba(0,0,0,.25);
@@ -295,7 +346,6 @@ body.panel-closed #toggle { display: block; }
       </details>
       <button id="btn-exp-open" type="button" class="primary" style="justify-self:start">GeoTIFF 出力…</button>
       <div class="hint">SHC は表示 ZL13.1 以上で描画します。SHC の値は、計算に使うズームレベルによって変わります。正確な値を見る場合は、画面下の表示が「SHC: ZL17」になるまで拡大してください。</div>
-      <div class="hint">SHC の解説：<a href="https://www.pref.nagano.lg.jp/ringyosogo/seika/kenkyu/shido/documents/36lisk_toda.pdf" target="_blank" rel="noopener">戸田堅一郎（2022）山地災害リスクを低減する技術の開発（PDF）</a></div>
     </div>
   </details>
 
@@ -317,12 +367,13 @@ body.panel-closed #toggle { display: block; }
           <label class="check"><input id="chk-rk-1" type="checkbox">庭園路</label>
           <label class="check"><input id="chk-rk-2" type="checkbox">徒歩道</label>
           <label class="check"><input id="chk-rk-3" type="checkbox">石段</label></div></div>
+        <label class="check"><input id="chk-road-detail" type="checkbox">表示 ZL14〜 でも細かい道路を表示する</label>
+        <div class="hint" style="padding-left:1.4em">細い道路・徒歩道・庭園路・石段は、元のデータでは表示 ZL16 以上にしか入っていません。オンにすると、表示 ZL14〜16 では細かいデータを読み込んで表示します（読み込む量が増え、表示に数秒かかることがあります）。</div>
         <div class="row"><label for="clr-road">線の色</label><input id="clr-road" type="color"></div>
         <div class="row"><label for="rng-road-w">線の太さ</label><div class="inline"><input id="rng-road-w" type="range" min="50" max="300" step="10"><span id="lb-road-w" class="rv"></span></div></div>
         <div class="row"><label for="rng-road-tun">トンネルの不透明度</label><div class="inline"><input id="rng-road-tun" type="range" min="0" max="100" step="5"><span id="lb-road-tun" class="rv"></span></div></div>
         <div class="row"><label class="check"><input id="chk-road-cas" type="checkbox">縁取り</label><input id="clr-road-cas" type="color"></div>
-        <div class="row"><label for="rng-road-cas">縁取りの不透明度</label><div class="inline"><input id="rng-road-cas" type="range" min="0" max="100" step="5"><span id="lb-road-cas" class="rv"></span></div></div>
-        <div class="hint">線の種類: 道路＝実線、庭園路＝細い実線、徒歩道＝破線、石段＝点線。庭園路・徒歩道・石段は表示 ZL12 以上で表示されます。</div>
+        <div class="hint">線の種類: 道路＝実線、庭園路＝細い実線、徒歩道＝破線、石段＝点線。</div>
         <div class="inline"><button id="btn-road-reset" type="button">道路の設定を初期値に戻す</button></div>
       </div>
     </div>
@@ -371,11 +422,21 @@ body.panel-closed #toggle { display: block; }
     </div>
   </details>
 
+  <div id="share-note" class="share-note" hidden>
+    共有 URL の設定で表示しています。この画面で変えた設定は保存されません。
+    <a id="lnk-own" href="./">自分の設定で開き直す</a>
+  </div>
+  <div class="inline">
+    <button id="btn-share" type="button" class="primary">表示中の地図の URL をコピー</button>
+    <button id="btn-qr" type="button">QR コード</button>
+  </div>
+  <input id="share-url" class="share-url" type="text" readonly hidden aria-label="共有 URL">
   <div class="inline">
     <button id="btn-cache" type="button">キャッシュをクリア</button>
     <button id="btn-reset" type="button">設定を既定に戻す</button>
   </div>
   <div id="hint-tilt" class="hint">右クリック（または Ctrl＋左クリック）でドラッグすると、地図を傾けて立体表示になります。</div>
+  <div id="copyright" class="copyright" hidden>© 2026 Geo･Forest Co., Ltd.</div>
 </aside>
 
 <dialog id="crs-dlg" aria-labelledby="crs-dlg-title">
@@ -389,6 +450,17 @@ body.panel-closed #toggle { display: block; }
     <div class="inline" style="justify-content:flex-end">
       <button id="crs-skip" type="button">読み込まない</button>
       <button id="crs-ok" type="button" class="primary">この座標系で表示</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="qr-dlg" aria-labelledby="qr-dlg-title">
+  <div class="dlg-head"><h2 id="qr-dlg-title">表示中の地図の QR コード</h2><button id="btn-qr-close" type="button" aria-label="閉じる">×</button></div>
+  <div class="qr-body">
+    <canvas id="qr-canvas" width="240" height="240" role="img" aria-label="共有 URL の QR コード"></canvas>
+    <div id="qr-msg" class="hint">スマートフォンのカメラで読み取ると、同じ表示の地図が開きます。</div>
+    <div class="inline">
+      <button id="btn-qr-png" type="button" class="primary">画像を保存（PNG）</button>
+      <button id="btn-qr-copy" type="button">URL をコピー</button>
     </div>
   </div>
 </dialog>
@@ -477,6 +549,28 @@ body.panel-closed #toggle { display: block; }
   <div id="status">SHC: 準備中…</div>
   <div id="exp-tip" hidden></div>
   <div id="drop-hint" hidden><span>ここにドロップして地図に表示</span></div>
+  <div id="measure-bar" role="toolbar" aria-label="計測ツール">
+    <button type="button" data-mode="dist" aria-pressed="false" title="クリックで点を追加して距離を測ります">距離</button>
+    <button type="button" data-mode="area" aria-pressed="false" title="クリックで点を追加して面積を測ります">面積</button>
+    <button type="button" data-mode="prof" aria-pressed="false" title="クリックで線を引いて断面図を作ります">断面図</button>
+    <button type="button" id="btn-meas-clear" title="計測を消してツールを終えます">消去</button>
+  </div>
+  <div id="measure-info" hidden><span id="measure-text"></span><span class="mbtns"><button id="btn-meas-undo" type="button">1点戻す</button><button id="btn-meas-done" type="button" class="primary">完了</button></span></div>
+  <div id="profile" hidden>
+    <div class="prof-head">
+      <b>断面図</b>
+      <label>縦の強調 <select id="sel-prof-ex"><option value="auto">自動（全体を表示）</option><option value="1">1倍</option><option value="2">2倍</option><option value="5">5倍</option><option value="10">10倍</option></select></label>
+      <span class="grow"></span>
+      <button id="btn-prof-png" type="button">画像（PNG）</button>
+      <button id="btn-prof-csv" type="button">標高（CSV）</button>
+      <button id="btn-prof-max" type="button" title="地図いっぱいに広げる">大きく</button>
+      <button id="btn-prof-close" type="button" aria-label="断面図を閉じる">×</button>
+    </div>
+    <div id="prof-wrap"><canvas id="profile-canvas"></canvas></div>
+    <div id="prof-hover" class="prof-line"></div>
+    <div id="prof-stats" class="prof-line"></div>
+    <div id="prof-resize" title="ドラッグで大きさを変える" aria-hidden="true"></div>
+  </div>
   <div id="exp-draw-hint" hidden><span>ドラッグして出力範囲を指定してください<span id="exp-draw-limit"></span></span><button id="btn-draw-cancel" type="button">取り消し</button></div>
 </div>
 
@@ -688,7 +782,7 @@ function shcWorkerMain() {
 <script type="module">
 // MapLibre GL JS v6 は ES モジュールでのみ配布されている
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.18.0/dist/maplibre-gl.mjs';
-(function () {
+(async function () {   // async: 共有 URL の設定を読み終えてから地図を作る
 
 /* ════════════════════════════════════════════════════════════════════════
  * 設定（shc_core.py と同じ既定値）
@@ -757,8 +851,9 @@ const DEFAULTS = {
   bar_custom: false, bar_max: 0.1,   // 配色スライドバーの上限を変える（0.06〜1）
   // 道路（地理院 最適化ベクトルタイル RdCL）
   show_road: false, road_color: '#ffd400', road_width: 1.0, road_tunnel_opa: 0.35,
-  road_casing: true, road_casing_color: '#333333', road_casing_opa: 0.7,
+  road_casing: true, road_casing_color: '#333333',
   road_k0: true, road_k1: true, road_k2: true, road_k3: true,   // 道路・庭園路・徒歩道・石段
+  road_detail: false,                        // 表示 ZL14〜16 でも細かい道路（ZL16 のデータ）を表示する
   // 地理院情報その他（同じ最適化ベクトルタイル）: 市町村境界・市町村名・建物
   show_adm: false, adm_color: '#7b2fbe', adm_width: 1.5, adm_opa: 1,
   show_admname: false,
@@ -800,12 +895,11 @@ function normalize(p) {
   q.cs_multiply = !!q.cs_multiply;
   q.cs_sigma = clamp(Math.round(num(q.cs_sigma, d.cs_sigma) * 2) / 2, 1, 10);
   const hex = (v, dv) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : dv);
-  for (const k of ['show_road', 'road_casing', 'road_k0', 'road_k1', 'road_k2', 'road_k3']) q[k] = !!q[k];
+  for (const k of ['show_road', 'road_casing', 'road_k0', 'road_k1', 'road_k2', 'road_k3', 'road_detail']) q[k] = !!q[k];
   q.road_color = hex(q.road_color, d.road_color);
   q.road_casing_color = hex(q.road_casing_color, d.road_casing_color);
   q.road_width = clamp(num(q.road_width, d.road_width), 0.5, 3);
   q.road_tunnel_opa = clamp(num(q.road_tunnel_opa, d.road_tunnel_opa), 0, 1);
-  q.road_casing_opa = clamp(num(q.road_casing_opa, d.road_casing_opa), 0, 1);
   for (const k of ['show_adm', 'show_admname', 'show_bld']) q[k] = !!q[k];
   for (const k of ['adm_color', 'bld_fill', 'bld_line']) q[k] = hex(q[k], d[k]);
   q.adm_width = clamp(num(q.adm_width, d.adm_width), 0.5, 4);
@@ -1789,9 +1883,36 @@ function loadParams() {
   try { const s = localStorage.getItem(STORE_KEY); if (s) return normalize(JSON.parse(s)); } catch (e) { /* 保存なし */ }
   return normalize(DEFAULTS);
 }
-function saveParams(P) { try { localStorage.setItem(STORE_KEY, JSON.stringify(P)); } catch (e) { /* 保存できない環境 */ } }
+function saveParams(P) { if (share.on) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(P)); } catch (e) { /* 保存できない環境 */ } }   // 共有 URL で開いているときは保存しない
 
-state.P = loadParams();
+/* ════════════════════════════════════════════════════════════════════════
+ * 共有 URL（?v=1&s=…）
+ * 表示中の設定（初期値と違うものだけ）と外部データの状態を JSON にまとめ、圧縮して URL で使える記号の列にする。
+ * 共有 URL で開いたときは、その設定をその場の表示だけに使う（ブラウザに保存した設定は変えない）。
+ * 地図の位置・縮尺・向き・傾きは、URL の # 以降（#縮尺/緯度/経度/向き/傾き）で渡す。
+ * ════════════════════════════════════════════════════════════════════════ */
+const SHARE_VER = '1';
+const SHARE_SKIP = ['use_gpu'];              // 端末ごとの設定は渡さない
+const b64url = (u8) => { let t = ''; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64url = (str) => { const t = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(t, (c) => c.charCodeAt(0)); };
+async function streamBytes(u8, stream) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer()); }
+async function encodeShare(obj) { return b64url(await streamBytes(new TextEncoder().encode(JSON.stringify(obj)), new CompressionStream('deflate-raw'))); }
+async function decodeShare(str) { return JSON.parse(new TextDecoder().decode(await streamBytes(unb64url(str), new DecompressionStream('deflate-raw')))); }
+let shareTimer = 0, extListReady = false;   // 共有 URL の書き換えの待ち時間・外部データの一覧を読み終えたか
+const share = { on: false, p: null, ext: null, err: '' };   // on: 共有 URL で開いている、p: 設定、ext: 外部データ [[file, 表示, 設定の差分], …]（一覧の順）
+{
+  const q = new URLSearchParams(location.search);
+  if (q.has('s')) {
+    share.on = true;                           // 読めなかった場合も、保存した設定は変えない
+    try {
+      if (q.get('v') !== SHARE_VER) throw new Error('形式の版が違います');
+      const d = await decodeShare(q.get('s'));
+      share.p = d && typeof d.p === 'object' ? d.p : {};
+      share.ext = Array.isArray(d && d.e) ? d.e.filter((x) => Array.isArray(x) && typeof x[0] === 'string') : null;
+    } catch (e) { share.err = `共有 URL の設定を読み込めません（${e.message || e}）。初期値で表示します。`; share.p = {}; }
+  }
+}
+state.P = share.on ? normalize(Object.assign({}, DEFAULTS, share.p)) : loadParams();
 
 const map = new maplibregl.Map({
   container: 'map',
@@ -1804,11 +1925,34 @@ const map = new maplibregl.Map({
   center: [137.95, 35.83], zoom: 14, hash: true, maxPitch: 60, maxZoom: 21,   // 右クリックのドラッグで傾けると立体表示
   attributionControl: { compact: true },
 });
+// 計測ツール（右上の一番上）: 押すと左側に「距離・面積・断面図・消去」が開く
+class MeasureControl {
+  onAdd() {
+    const box = document.createElement('div');
+    box.className = 'maplibregl-ctrl maplibregl-ctrl-group meas-ctrl';
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'btn-meas-tool'; btn.className = 'meas-tool-btn';
+    btn.title = '計測ツール（距離・面積・断面図）'; btn.setAttribute('aria-label', btn.title); btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">'
+      + '<rect x="2.5" y="8" width="19" height="8" rx="1" transform="rotate(-35 12 12)"/>'
+      + '<path d="M7.1 10.6l1.3 1.9M9.6 8.9l.8 1.2M12.1 7.2l1.3 1.9M14.6 5.5l.8 1.2" transform="translate(-.6 2.6)"/></g></svg>';
+    const bar = document.getElementById('measure-bar');
+    bar.hidden = true;
+    btn.addEventListener('click', () => {
+      bar.hidden = !bar.hidden;
+      btn.setAttribute('aria-expanded', String(!bar.hidden));
+    });
+    box.append(btn, bar);
+    return box;
+  }
+  onRemove() {}
+}
+map.addControl(new MeasureControl(), 'top-right');
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right');   // 方位ボタンは北を上に戻すだけ（傾きは保つ）
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
 /** レイヤの重なり順（下から）。追加するときは、自分より上にあるべきレイヤのうち最も下のものの直前に入れる */
-const LAYER_ORDER = ['bg', 'base', 'cs', 'shc', '#gsib', '#road', '#gsia', '#ext', '#user', 'export-rect-shadow', 'export-rect'];   // #gsib: 建物、#road: 道路、#gsia: 市町村境界・市町村名、#ext: 外部データ、#user: 読み込んだファイル
+const LAYER_ORDER = ['bg', 'base', 'cs', 'shc', '#gsib', '#road', '#gsia', '#ext', '#user', '#meas', 'export-rect-shadow', 'export-rect'];   // #gsib: 建物、#road: 道路、#gsia: 市町村境界・市町村名、#ext: 外部データ、#user: 読み込んだファイル、#meas: 計測
 const firstLayerWith = (prefix) => (map.getStyle().layers.find((l) => l.id.startsWith(prefix)) || {}).id;
 const firstUserLayer = () => firstLayerWith('user-');
 const beforeIdFor = (id) => {
@@ -1913,17 +2057,18 @@ function addRoadLayers() {
     map.addSource('road', { type: 'vector', tiles: [ROAD_URL], minzoom: 4, maxzoom: 16, attribution: ROAD_ATTR });
   }
   if (!map.getSource('road-masked')) map.addSource('road-masked', { type: 'geojson', data: EMPTY_FC });
+  if (!map.getSource('road-detail')) map.addSource('road-detail', { type: 'geojson', data: EMPTY_FC, tolerance: 0.2 });
   const before = beforeIdFor('#road');
   // 重なる区間を隠すときにタイルを読み込ませるための見えない線
   map.addLayer({ id: 'road-load', type: 'line', source: 'road', 'source-layer': 'RdCL', layout: { visibility: 'none' },
                  paint: { 'line-opacity': 0, 'line-width': 1 } }, before);
   // 縁取り（下）をすべて描いてから線（上）を描く。m 付きは「重なる区間を隠した」線（GeoJSON）
-  for (const m of ['', 'm']) {
+  for (const m of ['', 'm', 'd']) {          // ''：タイル、m：重なる区間を隠した線、d：細かい道路（表示 ZL14〜16）
     for (const cas of [true, false]) {
       for (let k = 0; k < ROAD_KINDS.length; k++) {
         map.addLayer({
           id: `road-${m}${cas ? 'cas' : 'line'}-${k}`, type: 'line', filter: roadFilter(k),
-          ...(m ? { source: 'road-masked' } : { source: 'road', 'source-layer': 'RdCL' }),
+          ...(m === 'm' ? { source: 'road-masked' } : m === 'd' ? { source: 'road-detail' } : { source: 'road', 'source-layer': 'RdCL' }),
           layout: { 'line-cap': ROAD_KINDS[k].dash && !cas ? 'butt' : 'round', 'line-join': 'round' },
           paint: {},
         }, before);
@@ -1936,11 +2081,14 @@ function updateRoadLayers() {
   const P = state.P;
   if (!map.getLayer('road-load')) return;
   const masked = P.show_road && roadMasks.size > 0;     // 重なる区間を隠す（GeoJSON の線で描く）
+  const detail = roadDetailActive();                    // 細かい道路（ZL16 のデータ）で描く
+  roadDetailShown = detail;
+  if (detail) scheduleRoadDetail(0);
   map.setLayoutProperty('road-load', 'visibility', masked ? 'visible' : 'none');
   for (let k = 0; k < ROAD_KINDS.length; k++) {
     const on = P.show_road && P[`road_k${k}`];
-    for (const m of ['', 'm']) {
-      const show = on && (m === 'm') === masked;
+    for (const m of ['', 'm', 'd']) {
+      const show = on && (masked ? m === 'm' : detail ? m === 'd' : m === '');
       const line = `road-${m}line-${k}`, cas = `road-${m}cas-${k}`;
       map.setLayoutProperty(line, 'visibility', show ? 'visible' : 'none');
       map.setLayoutProperty(cas, 'visibility', show && P.road_casing ? 'visible' : 'none');
@@ -1950,11 +2098,139 @@ function updateRoadLayers() {
       if (ROAD_KINDS[k].dash) map.setPaintProperty(line, 'line-dasharray', ROAD_KINDS[k].dash);
       map.setPaintProperty(cas, 'line-color', P.road_casing_color);
       map.setPaintProperty(cas, 'line-width', roadWidth(k, P.road_width, 2));   // 線より左右 1px ずつ太い
-      map.setPaintProperty(cas, 'line-opacity', roadOpacity(P.road_casing_opa, P));
+      map.setPaintProperty(cas, 'line-opacity', roadOpacity(1, P));   // 縁取りは線と同じ不透明度
     }
   }
   if (masked) scheduleRoadMask(0);
 }
+
+/* ── 細かい道路（表示 ZL14〜16） ──
+ * 地理院の最適化ベクトルタイルは、表示 ZL16 未満のタイルに細い道路・徒歩道などが入っていない。
+ * そこで表示 ZL14〜16 では、ZL15 のタイル（表示 ZL16 で使うもの）を自分で読み込んで道路中心線（RdCL）を取り出し、GeoJSON で描く。 */
+const ROAD_DETAIL_Z = 15;                    // 読み込むタイルのズーム
+const ROAD_DETAIL_MIN = 13, ROAD_DETAIL_MAX = 15;   // MapLibre のズームでこの範囲（表示 ZL14〜16）のときに使う
+const ROAD_DETAIL_LIMIT = 400;               // 1回に読み込むタイルの上限（超える場合は読み込まない）
+const roadDetailCache = new Map();           // "x/y" -> GeoJSON の地物の配列（古いものから消す）
+let roadDetailFeatures = [], roadDetailShown = false, roadDetailTimer = 0, roadDetailGen = 0, roadDetailPm = null;
+const roadDetailActive = () => {
+  const z = map.getZoom();
+  return state.P.road_detail && state.P.show_road && z >= ROAD_DETAIL_MIN && z < ROAD_DETAIL_MAX;
+};
+/** MVT（ベクトルタイル）から指定のレイヤの線だけを取り出す（属性は vt_code・vt_flag17 のみ） */
+function decodeMvtLines(buf, layerName, z, tx, ty) {
+  const u8 = new Uint8Array(buf);
+  let pos = 0;
+  const varint = (end) => { let v = 0, m = 1, b; do { b = u8[pos++]; v += (b & 0x7f) * m; m *= 128; } while (b & 0x80 && pos < end); return v; };
+  const skip = (wt, end) => { if (wt === 0) varint(end); else if (wt === 1) pos += 8; else if (wt === 2) { const n = varint(end); pos += n; } else if (wt === 5) pos += 4; };
+  const str = (end) => { const n = varint(end); const t = new TextDecoder().decode(u8.subarray(pos, pos + n)); pos += n; return t; };
+  const packed = (end) => { const n = varint(end), e = pos + n, a = []; while (pos < e) a.push(varint(e)); return a; };
+  const zz = (n) => (n % 2 ? -(n + 1) / 2 : n / 2);
+  const out = [];
+  while (pos < u8.length) {
+    const key = varint(u8.length), f = Math.floor(key / 8), wt = key & 7;
+    if (f !== 3 || wt !== 2) { skip(wt, u8.length); continue; }
+    const len = varint(u8.length), end = pos + len;
+    let name = '', extent = 4096;
+    const keys = [], vals = [], feats = [];
+    while (pos < end) {
+      const k2 = varint(end), f2 = Math.floor(k2 / 8), w2 = k2 & 7;
+      if (f2 === 1 && w2 === 2) name = str(end);
+      else if (f2 === 3 && w2 === 2) keys.push(str(end));
+      else if (f2 === 5 && w2 === 0) extent = varint(end);
+      else if (f2 === 2 && w2 === 2) { const n = varint(end); feats.push([pos, pos + n]); pos += n; }
+      else if (f2 === 4 && w2 === 2) {
+        const n = varint(end), e = pos + n;
+        let v = null;
+        while (pos < e) {
+          const k3 = varint(e), f3 = Math.floor(k3 / 8), w3 = k3 & 7;
+          if (f3 === 1 && w3 === 2) v = str(e);
+          else if (f3 === 2 && w3 === 5) { v = new DataView(u8.buffer, u8.byteOffset + pos, 4).getFloat32(0, true); pos += 4; }
+          else if (f3 === 3 && w3 === 1) { v = new DataView(u8.buffer, u8.byteOffset + pos, 8).getFloat64(0, true); pos += 8; }
+          else if ((f3 === 4 || f3 === 5) && w3 === 0) v = varint(e);
+          else if (f3 === 6 && w3 === 0) v = zz(varint(e));
+          else if (f3 === 7 && w3 === 0) v = !!varint(e);
+          else skip(w3, e);
+        }
+        vals.push(v);
+      } else skip(w2, end);
+    }
+    if (name === layerName) {
+      const n2 = 2 ** z;
+      const toLL = (px, py) => {
+        const lon = (tx + px / extent) / n2 * 360 - 180;
+        const yy = Math.PI * (1 - 2 * (ty + py / extent) / n2);
+        return [lon, Math.atan(Math.sinh(yy)) * 180 / Math.PI];
+      };
+      for (const [s0, e0] of feats) {
+        pos = s0;
+        let type = 0, tags = [], geom = [];
+        while (pos < e0) {
+          const k4 = varint(e0), f4 = Math.floor(k4 / 8), w4 = k4 & 7;
+          if (f4 === 2 && w4 === 2) tags = packed(e0);
+          else if (f4 === 3 && w4 === 0) type = varint(e0);
+          else if (f4 === 4 && w4 === 2) geom = packed(e0);
+          else skip(w4, e0);
+        }
+        if (type !== 2) continue;            // 線だけ
+        const props = {};
+        for (let i = 0; i + 1 < tags.length; i += 2) {
+          const k = keys[tags[i]];
+          if (k === 'vt_code' || k === 'vt_flag17') props[k] = vals[tags[i + 1]];
+        }
+        const lines = [];
+        let x = 0, y = 0, cur = null;
+        for (let i = 0; i < geom.length;) {
+          const cmd = geom[i] & 7, cnt = Math.floor(geom[i] / 8); i++;
+          for (let j = 0; j < cnt && cmd !== 7; j++) {
+            x += zz(geom[i++]); y += zz(geom[i++]);
+            if (cmd === 1) { cur = [toLL(x, y)]; lines.push(cur); } else if (cur) cur.push(toLL(x, y));
+          }
+        }
+        for (const ln of lines) if (ln.length >= 2) out.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: ln } });
+      }
+    }
+    pos = end;
+  }
+  return out;
+}
+async function loadRoadDetail() {
+  roadDetailTimer = 0;
+  const src = map.getSource('road-detail');
+  if (!src) return;
+  if (!roadDetailActive()) return;
+  const tiles = visibleTiles(ROAD_DETAIL_Z, ROAD_DETAIL_LIMIT);
+  if (!tiles) return;                         // 画面が広すぎる
+  const gen = ++roadDetailGen;
+  const lib = await loadLib('pmtiles');
+  if (!roadDetailPm) roadDetailPm = new lib.PMTiles(ROAD_PMTILES);
+  const need = tiles.filter(([, x, y]) => !roadDetailCache.has(`${x}/${y}`));
+  const publish = () => {
+    if (gen !== roadDetailGen) return;
+    const feats = [];
+    for (const [, x, y] of tiles) { const a = roadDetailCache.get(`${x}/${y}`); if (a) feats.push(...a); }
+    roadDetailFeatures = feats;
+    src.setData({ type: 'FeatureCollection', features: feats });
+    if (roadMasks.size) scheduleRoadMask(0);
+  };
+  publish();                                  // 読み込み済みの分を先に出す
+  let i = 0, done = 0;
+  const worker = async () => {
+    while (i < need.length && gen === roadDetailGen) {
+      const [z, x, y] = need[i++];
+      try {
+        const r = await roadDetailPm.getZxy(z, x, y);
+        roadDetailCache.set(`${x}/${y}`, r && r.data ? decodeMvtLines(r.data, 'RdCL', z, x, y) : []);
+      } catch (e) { logError(`細かい道路 ${z}/${x}/${y}: ${e.message || e}`); }
+      if (++done % 24 === 0) publish();
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
+  while (roadDetailCache.size > 1500) roadDetailCache.delete(roadDetailCache.keys().next().value);
+  publish();
+}
+function scheduleRoadDetail(ms = 200) { clearTimeout(roadDetailTimer); roadDetailTimer = setTimeout(loadRoadDetail, ms); }
+map.on('moveend', () => { if (roadDetailActive()) scheduleRoadDetail(); });
+map.on('zoom', () => { if (roadDetailActive() !== roadDetailShown) updateRoadLayers(); });   // 表示 ZL14・16 をまたいだら描き方を切り替える
 
 /* ── 地理院情報その他: 同じ最適化ベクトルタイルの市町村境界（AdmBdry）・市町村名（Anno）・建物（BldA） ──
  * 行政区画界線 vt_code: 1211 都府県界及び北海道総合振興局・振興局界、1212 市区町村界
@@ -2123,7 +2399,8 @@ function computeRoadMask() {
   const src = map.getSource('road-masked');
   if (!src || !roadMaskIndex || !state.P.show_road) return;
   const feats = [];
-  for (const f of map.querySourceFeatures('road', { sourceLayer: 'RdCL' })) {
+  const srcFeats = roadDetailActive() ? roadDetailFeatures : map.querySourceFeatures('road', { sourceLayer: 'RdCL' });
+  for (const f of srcFeats) {
     const g = f.geometry, props = { vt_code: f.properties.vt_code, vt_flag17: f.properties.vt_flag17 };
     const parts = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
     for (const ln of parts) {
@@ -2200,11 +2477,11 @@ function updateStatus() {
   const P = state.P, vz = viewZoom();
   let warn = false, text;
   if (!P.show_shc) {
-    text = 'SHC: 非表示';
+    text = '';              // SHC を表示していないときは SHC の情報を出さない
     if (P.show_cs) {        // CS立体図のタイルのズーム（tileSize 256・四捨五入、配信範囲に収める）
       const src = DEM_SOURCES[P.dem];
       const zc = clamp(Math.round(map.getZoom() + 1), src.minzoom, zoomCap(P));
-      text += ` / CS立体図 ZL${zc}`;
+      text = `CS立体図 ZL${zc}`;
     }
   } else if (vz.below) {
     text = `SHC: 表示 ZL${(MIN_ZOOM_DRAW - 1 + 0.1).toFixed(1)} 以上に拡大すると描画します`; warn = true;
@@ -2232,10 +2509,10 @@ function updateStatus() {
     }
   }
   if (P.show_shc && !vz.below) text += (state.P.use_gpu && gpu.state === 'ready') ? ' / GPU' : ' / CPU';
-  if (errors.count) text += ` / 取得エラー ${errors.count}件`;
+  if (errors.count) text += `${text ? ' / ' : ''}取得エラー ${errors.count}件`;
   ui.updateEngine();
   // 表示 ZL: 地図の縮尺を 256 画素タイル基準（地理院タイルと同じ）のズームで表す。MapLibre のズーム + 1
-  text = `表示 ZL${(map.getZoom() + 1).toFixed(1)} / ` + text;
+  text = `表示 ZL${(map.getZoom() + 1).toFixed(1)}` + (text ? ` / ${text}` : '');
   elStatus.textContent = text;
   elStatus.title = text + (errors.last ? `\n最後のエラー: ${errors.last}` : '');
   elStatus.classList.toggle('warn', warn);
@@ -2267,6 +2544,7 @@ function shcInfoHtml(lngLat) {
   return html + `<br><span style="color:#5f6b66">${lngLat.lat.toFixed(5)}, ${lngLat.lng.toFixed(5)}</span>`;
 }
 map.on('click', (e) => {
+  if (meas.mode) return;                             // 計測中は属性を出さない
   if (e.originalEvent && e.originalEvent.target.closest && e.originalEvent.target.closest('.photo-marker')) return;   // 写真の印は写真のポップアップを出す
   const html = featurePopupHtml(e.point);           // 読み込んだファイルの図形をクリックしたときだけ、その属性を表示
   if (html) popup.setLngLat(e.lngLat).setHTML(html).addTo(map);
@@ -2279,7 +2557,7 @@ map.on('mousemove', (e) => {
   if (hoverRaf) return;
   hoverRaf = requestAnimationFrame(() => {
     hoverRaf = 0;
-    if (exp.drawing || (e.originalEvent && e.originalEvent.buttons)) return;
+    if (exp.drawing || meas.mode || (e.originalEvent && e.originalEvent.buttons)) return;
     const on = !!pickUserFeature(hoverPt);
     const want = on ? 'pointer' : '';
     hoverOn = on;
@@ -2379,14 +2657,13 @@ const ui = (() => {
     for (const el of document.querySelectorAll('.barmax')) el.textContent = String(BM);
   }
   const CHK = { 'chk-barmax': 'bar_custom', 'chk-scale': 'scale_auto', 'chk-gpu': 'use_gpu', 'chk-shc': 'show_shc', 'chk-cs': 'show_cs', 'chk-cs-mul': 'cs_multiply',
-                'chk-road': 'show_road', 'chk-road-cas': 'road_casing', 'chk-rk-0': 'road_k0', 'chk-rk-1': 'road_k1', 'chk-rk-2': 'road_k2', 'chk-rk-3': 'road_k3',
+                'chk-road': 'show_road', 'chk-road-cas': 'road_casing', 'chk-rk-0': 'road_k0', 'chk-rk-1': 'road_k1', 'chk-rk-2': 'road_k2', 'chk-rk-3': 'road_k3', 'chk-road-detail': 'road_detail',
                 'chk-adm': 'show_adm', 'chk-admname': 'show_admname', 'chk-bld': 'show_bld' };
   const SEL = { 'sel-dem': 'dem', 'sel-base': 'basemap', 'clr-road': 'road_color', 'clr-road-cas': 'road_casing_color',
                 'clr-adm': 'adm_color', 'clr-bld-fill': 'bld_fill', 'clr-bld-line': 'bld_line' };
   // スライドバー（表示は % または倍）: [パラメータ, 表示ラベル, 表示の形]
   const RNG = { 'rng-road-w': ['road_width', 'lb-road-w', (v) => `×${(v / 100).toFixed(1)}`],
                 'rng-road-tun': ['road_tunnel_opa', 'lb-road-tun', (v) => `${v}%`],
-                'rng-road-cas': ['road_casing_opa', 'lb-road-cas', (v) => `${v}%`],
                 'rng-adm-w': ['adm_width', 'lb-adm-w', (v) => `${(v / 100).toFixed(2).replace(/0$/, '')}px`],
                 'rng-adm-opa': ['adm_opa', 'lb-adm-opa', (v) => `${v}%`],
                 'rng-bld-opa': ['bld_opa', 'lb-bld-opa', (v) => `${v}%`] };
@@ -2427,7 +2704,7 @@ const ui = (() => {
     $('num-sexp').disabled = !P.scale_auto;
     $('chk-cs-mul').disabled = $('rng-cs-sigma').disabled = !P.show_cs;
     $('num-barmax').disabled = !P.bar_custom;
-    $('clr-road-cas').disabled = $('rng-road-cas').disabled = !P.road_casing;
+    $('clr-road-cas').disabled = !P.road_casing;
     $('clr-adm').disabled = $('rng-adm-w').disabled = $('rng-adm-opa').disabled = !P.show_adm;
     $('clr-bld-fill').disabled = $('clr-bld-line').disabled = $('rng-bld-opa').disabled = !P.show_bld;
 
@@ -2458,6 +2735,7 @@ const ui = (() => {
     const old = state.P, P = read();
     state.P = P;
     saveParams(P);
+    shareChanged();
     if (P.bar_custom !== old.bar_custom || P.bar_max !== old.bar_max) writeSliders(P);   // スライドバーの上限を変える
     updateColors();
     if (P.basemap !== old.basemap) setBasemap(P.basemap);
@@ -2812,6 +3090,7 @@ function updateExportInfo() {
 const dlg = $('exp-dlg');
 function openExport() { if (!dlg.open) dlg.showModal(); updateExportInfo(); }
 function startDraw() {
+  if (meas.mode) setMeasureMode(meas.mode);         // 計測ツールを終える
   exp.drawing = true;
   $('exp-draw').checked = true;
   dlg.close();                                    // 範囲を描く間はダイアログを閉じる
@@ -2955,7 +3234,8 @@ const LIB_PATHS = {
   JSZip:     'jszip@3.10.1/dist/jszip.min.js',
   initSqlJs: 'sql.js@1.13.0/dist/sql-wasm.js',      // GeoPackage（SQLite）を読む
   exifr:     'exifr@7.1.3/dist/lite.umd.js',         // 写真の位置情報（EXIF）を読む
-  pmtiles:   'pmtiles@4.4.1/dist/pmtiles.js',        // 道路（地理院 最適化ベクトルタイル PMTiles 版）
+  pmtiles:   'pmtiles@4.4.1/dist/pmtiles.js',
+  qrcode:    'qrcode-generator@1.4.4/qrcode.js',     // 共有 URL の QR コード        // 道路（地理院 最適化ベクトルタイル PMTiles 版）
 };
 const CDNS = ['https://unpkg.com/', 'https://cdn.jsdelivr.net/npm/'];
 const libPromises = {}, libUrl = {};
@@ -4053,11 +4333,12 @@ function extStyleFrom(v, color) {
   const hex = (x) => /^#[0-9a-f]{6}$/i.test(String(x));
   if (hex(o.color)) st.color = String(o.color).toLowerCase();
   if (hex(o.casingColor)) st.casingColor = String(o.casingColor).toLowerCase();
-  for (const [k, lo, hi] of [['width', 0.5, 8], ['opacity', 0, 100], ['casingWidth', 0.5, 4], ['fillOpacity', 0, 100], ['hatchSpacing', 0.5, 10], ['hatchWidth', 0.1, 2], ['bufferDist', 1, 100], ['bufferOpa', 0, 100]]) {
+  for (const [k, lo, hi] of [['width', 0.5, 8], ['opacity', 0, 100], ['casingWidth', 0.5, 4], ['fillOpacity', 0, 100], ['hatchSpacing', 0.5, 10], ['hatchWidth', 0.1, 2], ['bufferDist', 1, 100], ['bufferOpa', 0, 100], ['maskDist', 1, 50], ['maskAngle', 5, 90]]) {
     if (Number.isFinite(+o[k]) && o[k] !== '' && o[k] !== null) st[k] = clamp(+o[k], lo, hi);
   }
   if (typeof o.casing === 'boolean') st.casing = o.casing;
   if (typeof o.buffer === 'boolean') st.buffer = o.buffer;
+  if (typeof o.roadMask === 'boolean') st.roadMask = o.roadMask;
   // 段階区分（QGIS の「段階に分けられた」と同じ）: 属性 field の値の範囲ごとに色・太さを変える
   const gr = o.graduated;
   if (gr && typeof gr.field === 'string' && Array.isArray(gr.classes)) {
@@ -4095,7 +4376,7 @@ function loadExtOrder() {
   try { const a = JSON.parse(localStorage.getItem(EXT_ORDER_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; }
   catch (e) { return []; }
 }
-function saveExtOrder() { try { localStorage.setItem(EXT_ORDER_KEY, JSON.stringify(extItems.map((E) => E.file))); } catch (e) { /* 保存できない環境 */ } }
+function saveExtOrder() { if (share.on) return; try { localStorage.setItem(EXT_ORDER_KEY, JSON.stringify(extItems.map((E) => E.file))); } catch (e) { /* 保存できない環境 */ } }
 /** 外部データの重ね順を一覧の順（上ほど上）にそろえる */
 function restackExt() {
   for (let i = extItems.length - 1; i >= 0; i--) {
@@ -4114,15 +4395,26 @@ async function loadExtList() {
     if (!Array.isArray(list)) throw new Error('一覧の形式が違います');
     list.filter((x) => x && typeof x.file === 'string').forEach((x, i) => {
       const url = new URL(/^https?:\/\/|\//.test(x.file) ? x.file : EXT_BASE + x.file, location.href).href;   // ファイル名だけなら data/ の中
-      extItems.push({ id: `ext-${i}`, name: String(x.name || x.file), file: x.file, url, attribution: typeof x.attribution === 'string' ? x.attribution : '', description: typeof x.description === 'string' || Array.isArray(x.description) ? x.description : '', roadMask: x.roadMask === true, color: catColor(i),
-                      style: extStyleFrom(x.style, catColor(i)), visible: false, kind: null,
+      // 共有 URL の設定の差分は、external_data.json の初期値に重ねる
+      const sh = share.ext && share.ext.find((y) => y[0] === x.file), raw = x.style && typeof x.style === 'object' ? x.style : {};
+      const st0 = extStyleFrom(raw, catColor(i));
+      const st = sh && sh[2] && typeof sh[2] === 'object' ? extStyleFrom({ ...raw, color: st0.color, ...sh[2] }, catColor(i)) : extStyleFrom(raw, catColor(i));
+      extItems.push({ style0: st0, shareShow: !!(sh && sh[1]), id: `ext-${i}`, name: String(x.name || x.file), file: x.file, url, attribution: typeof x.attribution === 'string' ? x.attribution : '', description: typeof x.description === 'string' || Array.isArray(x.description) ? x.description : '', roadMask: x.roadMask === true, color: catColor(i),
+                      style: st, visible: false, kind: null,
                       layerIds: [], pickIds: [], bbox: null, info: '未読み込み' });
     });
     // 保存した並びに合わせる（保存に無いデータは external_data.json の順で後ろに）
-    const saved = loadExtOrder(), rank = (E, i) => (saved.includes(E.file) ? saved.indexOf(E.file) : saved.length + i);
+    const saved = share.ext ? share.ext.map((y) => y[0]) : loadExtOrder(), rank = (E, i) => (saved.includes(E.file) ? saved.indexOf(E.file) : saved.length + i);
     const idx = new Map(extItems.map((E, i) => [E, i]));
     extItems.sort((a, b) => rank(a, idx.get(a)) - rank(b, idx.get(b)));
     msg.textContent = extItems.length ? '' : '外部データはありません。';
+    renderExtList();
+    // 共有 URL で表示しているデータは読み込んで表示する
+    for (const E of extItems.filter((x) => x.shareShow)) {
+      const chk = $('ext-list').querySelector(`li[data-key="${E.id}"] input[type=checkbox]`);
+      if (chk && !chk.checked) { chk.checked = true; chk.dispatchEvent(new Event('change')); }
+    }
+    return;
   } catch (e) {
     msg.textContent = `外部データの一覧（${EXT_LIST}）を読み込めません（${e.message || e}）`
       + (location.protocol === 'file:' ? '\nパソコン上で直接開いた場合（file://）は読み込めません。Web サーバーに置いて開いてください。' : '');
@@ -4212,6 +4504,7 @@ function applyExtStyle(E) {
     else map.setPaintProperty(lid, 'raster-opacity', a);
   }
   scheduleBuffers();
+  shareChanged();
 }
 /* 段階区分の式: 値が次の区分の下限以上になるごとに切り替える（最初の区分より小さい値は最初の区分） */
 const gradValue = (st) => ['to-number', ['get', st.grad.field], 0];
@@ -4342,8 +4635,8 @@ function renderExtList() {
     ul.appendChild(li);
   }
 }
-makeSortable($('ext-list'), (keys) => { reorderByKeys(extItems, keys); saveExtOrder(); restackExt(); });
-loadExtList();
+makeSortable($('ext-list'), (keys) => { reorderByKeys(extItems, keys); saveExtOrder(); restackExt(); shareChanged(); });
+const extListLoaded = loadExtList();
 
 /* ════════════════════════════════════════════════════════════════════════
  * メニューの説明（ⓘ）。説明文は info.html の <section id="…"> に書く
@@ -4420,6 +4713,581 @@ for (const b of document.querySelectorAll('.info-btn')) {
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
 }
 
+/** 今の表示を共有 URL にする */
+async function buildShareUrl() {
+  const p = {};
+  for (const k of Object.keys(DEFAULTS)) if (!SHARE_SKIP.includes(k) && state.P[k] !== DEFAULTS[k]) p[k] = state.P[k];
+  const e = extItems.map((E) => {
+    const d = {};
+    for (const [k, v] of Object.entries(E.style)) if (v !== null && typeof v !== 'object' && v !== E.style0[k]) d[k] = v;
+    return Object.keys(d).length ? [E.file, E.visible ? 1 : 0, d] : [E.file, E.visible ? 1 : 0];
+  });
+  const s = await encodeShare({ p, e });
+  return `${location.origin}${location.pathname}?v=${SHARE_VER}&s=${s}${location.hash}`;
+}
+/* 共有 URL で開いているときは、設定を変えるたびにアドレス欄の URL を書き換える（再読み込みしても同じ表示になる） */
+function shareChanged() {
+  if (!share.on || !extListReady) return;
+  clearTimeout(shareTimer);
+  shareTimer = setTimeout(async () => {
+    try { const u = new URL(await buildShareUrl()); u.hash = location.hash; history.replaceState(history.state, '', u.href); } catch (e) { /* 書き換えられない環境 */ }
+  }, 300);
+}
+extListLoaded.then(() => { extListReady = true; });
+// © は自社サイト（gf17v.com）で開いたときだけ表示する（GitHub Pages では出さない）
+const COPYRIGHT_HOSTS = ['gf17v.com', 'www.gf17v.com'];
+$('copyright').hidden = !COPYRIGHT_HOSTS.includes(location.hostname);
+if (share.on) {
+  $('share-note').hidden = false;
+  if (share.err) $('share-note').insertAdjacentText('afterbegin', share.err + ' ');
+  $('lnk-own').href = location.pathname + location.hash;
+  $('lnk-own').addEventListener('click', (ev) => { ev.preventDefault(); location.href = location.pathname + location.hash; });
+}
+$('btn-share').addEventListener('click', async () => {
+  const btn = $('btn-share'), box = $('share-url');
+  try {
+    await extListLoaded;
+    const url = await buildShareUrl();
+    box.value = url; box.hidden = false;
+    try { await navigator.clipboard.writeText(url); btn.textContent = 'コピーしました'; }
+    catch (e) { box.focus(); box.select(); btn.textContent = '下の URL を選んでコピーしてください'; }
+  } catch (e) { btn.textContent = `URL を作れません（${e.message || e}）`; }
+  setTimeout(() => { btn.textContent = '表示中の地図の URL をコピー'; }, 2500);
+});
+
+/* ── 共有 URL の QR コード（ブラウザの中で作る。URL を外部に送らない） ── */
+let qrUrl = '', qrObj = null;
+// ローカル（localhost・127.0.0.1・file://）で開いているときは押せないようにする（スマートフォンからは開けない URL になるため）
+const IS_LOCAL = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname) || location.hostname.endsWith('.localhost');
+if (IS_LOCAL) {
+  $('btn-qr').disabled = true;
+  const why = 'ローカルで開いているため使えません（スマートフォンからはこの URL を開けません）';
+  const wrap = document.createElement('span');   // 押せないボタンは理由の表示（title）が出ないブラウザがあるので、外側にも付ける
+  const qb = $('btn-qr');
+  wrap.title = why; qb.title = why;
+  qb.replaceWith(wrap); wrap.appendChild(qb);
+}
+/** QR コードを canvas に描く。scale: 1マスの画素数、margin: 周りの白い余白（マス数） */
+function drawQr(cv, qr, scale, margin) {
+  const n = qr.getModuleCount(), size = (n + margin * 2) * scale;
+  cv.width = cv.height = size;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#000000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
+}
+$('btn-qr').addEventListener('click', async () => {
+  const dlg = $('qr-dlg'), msg = $('qr-msg'), btn = $('btn-qr');
+  btn.disabled = true;
+  try {
+    await extListLoaded;
+    const [url, qrcode] = await Promise.all([buildShareUrl(), loadLib('qrcode')]);
+    qrUrl = url;
+    qrObj = qrcode(0, 'M');                    // 0: 大きさ自動、M: 誤り訂正 約15%
+    qrObj.addData(url, 'Byte');
+    qrObj.make();
+    drawQr($('qr-canvas'), qrObj, Math.max(2, Math.floor(260 / (qrObj.getModuleCount() + 8))), 4);   // 画面では約 250px 角（1マスを整数の画素にしてにじませない）
+    msg.textContent = 'スマートフォンのカメラで読み取ると、同じ表示の地図が開きます。';
+    if (!dlg.open) dlg.showModal();
+  } catch (e) {
+    btn.textContent = `QR コードを作れません（${e.message || e}）`;
+    setTimeout(() => { btn.textContent = 'QR コード'; }, 4000);
+  } finally { btn.disabled = IS_LOCAL; }
+});
+$('btn-qr-close').addEventListener('click', () => $('qr-dlg').close());
+$('qr-dlg').addEventListener('click', (e) => { if (e.target === $('qr-dlg')) $('qr-dlg').close(); });
+$('btn-qr-png').addEventListener('click', () => {
+  if (!qrObj) return;
+  const cv = document.createElement('canvas');
+  drawQr(cv, qrObj, Math.max(4, Math.round(600 / (qrObj.getModuleCount() + 8))), 4);   // 印刷用に約 600px 角
+  cv.toBlob((blob) => {
+    if (!blob) return;
+    const a = document.createElement('a'), d = new Date(), pad = (v) => String(v).padStart(2, '0');
+    a.href = URL.createObjectURL(blob);
+    a.download = `gfwebgis_qr_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }, 'image/png');
+});
+$('btn-qr-copy').addEventListener('click', async () => {
+  const msg = $('qr-msg');
+  try { await navigator.clipboard.writeText(qrUrl); msg.textContent = 'URL をコピーしました。'; }
+  catch (e) { msg.textContent = qrUrl; }
+});
+
+/* ════════════════════════════════════════════════════════════════════════
+ * 計測ツール（地図上部）: 距離・面積・断面図
+ * 距離と面積は GRS80 楕円体の曲率半径で計算する（区間ごとの局所的な平面近似。数 km 程度までの計測向け）。
+ * 断面図は「地図」で選んだ標高データ（ZL17・約1m）から、線に沿って一定間隔で標高を読み取る。
+ * ════════════════════════════════════════════════════════════════════════ */
+const meas = { mode: null, kind: null, pts: [], done: false, cursor: null, prof: null, profGen: 0 };
+const MEAS_COLOR = '#e6007e';
+const MEAS_MIN = { dist: 2, area: 3, prof: 2 };
+const MEAS_LABEL = { dist: '距離', area: '面積', prof: '断面図' };
+const GRS_A = 6378137, GRS_E2 = 0.00669438002290;
+/** 緯度での子午線曲率半径 M と卯酉線曲率半径 N [m] */
+function grsRadii(latDeg) { const s = Math.sin(latDeg * Math.PI / 180), w = Math.sqrt(1 - GRS_E2 * s * s); return [GRS_A * (1 - GRS_E2) / (w * w * w), GRS_A / w]; }
+/** 2点間の距離 [m]（長い区間は分けて足す） */
+function segLen(a, b) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.05));   // 経緯度 0.05° ごとに分ける
+  let s = 0;
+  for (let i = 0; i < n; i++) {
+    const p = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], q = [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n];
+    const lat = (p[1] + q[1]) / 2, [M, N] = grsRadii(lat);
+    s += Math.hypot(N * Math.cos(lat * Math.PI / 180) * (q[0] - p[0]) * Math.PI / 180, M * (q[1] - p[1]) * Math.PI / 180);
+  }
+  return s;
+}
+const polyLen = (pts) => pts.reduce((s, p, i) => (i ? s + segLen(pts[i - 1], p) : 0), 0);
+/** 多角形の面積 [m²]（正弦図法に近い面積の保たれる平面に移して計算） */
+function polyArea(pts) {
+  if (pts.length < 3) return 0;
+  const lon0 = pts.reduce((s, p) => s + p[0], 0) / pts.length, lat0 = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const [M, N] = grsRadii(lat0), r = Math.PI / 180;
+  const xy = pts.map(([lo, la]) => [N * Math.cos(la * r) * (lo - lon0) * r, M * (la - lat0) * r]);
+  let a = 0;
+  for (let i = 0; i < xy.length; i++) { const [x1, y1] = xy[i], [x2, y2] = xy[(i + 1) % xy.length]; a += x1 * y2 - x2 * y1; }
+  return Math.abs(a) / 2;
+}
+const fmtLen = (m) => (m < 1000 ? `${m.toFixed(1)} m` : `${(m / 1000).toFixed(3)} km`);
+const fmtArea = (a) => (a < 10000 ? `${Math.round(a).toLocaleString()} m²`
+  : a < 1e8 ? `${(a / 1e4).toFixed(2)} ha（${Math.round(a).toLocaleString()} m²）` : `${(a / 1e6).toFixed(3)} km²`);
+
+function addMeasureLayers() {
+  if (!map.getSource('meas')) map.addSource('meas', { type: 'geojson', data: EMPTY_FC });
+  if (!map.getSource('meas-hover')) map.addSource('meas-hover', { type: 'geojson', data: EMPTY_FC });
+  const b = beforeIdFor('#meas'), isT = ['==', ['get', 'temp'], true];
+  map.addLayer({ id: 'meas-fill', type: 'fill', source: 'meas', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': MEAS_COLOR, 'fill-opacity': 0.15 } }, b);
+  map.addLayer({ id: 'meas-case', type: 'line', source: 'meas', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!', isT]],
+                 layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 5 } }, b);
+  map.addLayer({ id: 'meas-line', type: 'line', source: 'meas', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!', isT]],
+                 layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': MEAS_COLOR, 'line-width': 2.5 } }, b);
+  map.addLayer({ id: 'meas-temp', type: 'line', source: 'meas', filter: ['all', ['==', ['geometry-type'], 'LineString'], isT],
+                 paint: { 'line-color': MEAS_COLOR, 'line-width': 2, 'line-dasharray': [2, 2] } }, b);
+  map.addLayer({ id: 'meas-pt', type: 'circle', source: 'meas', filter: ['all', ['==', ['geometry-type'], 'Point'], ['!', ['has', 'noPt']]],   // 面積のラベルの点は丸を描かない
+                 paint: { 'circle-radius': 4, 'circle-color': '#ffffff', 'circle-stroke-color': MEAS_COLOR, 'circle-stroke-width': 2 } }, b);
+  map.addLayer({ id: 'meas-label', type: 'symbol', source: 'meas', filter: ['has', 'label'],
+                 layout: { 'text-field': ['get', 'label'], 'text-font': GSI_FONT, 'text-size': 12, 'text-anchor': 'bottom', 'text-offset': [0, -0.6] },
+                 paint: { 'text-color': '#222222', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } }, b);
+  map.addLayer({ id: 'meas-hover-pt', type: 'circle', source: 'meas-hover',
+                 paint: { 'circle-radius': 6, 'circle-color': '#ff6a00', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } }, b);
+  renderMeasure();
+}
+
+function renderMeasure() {
+  const src = map.getSource('meas');
+  if (!src) return;
+  const pts = meas.pts, feats = [], kind = meas.kind;
+  const live = !meas.done && meas.cursor && pts.length ? [...pts, meas.cursor] : pts;
+  const F = (geometry, properties = {}) => feats.push({ type: 'Feature', properties, geometry });
+  if (kind === 'area' && live.length >= 3) F({ type: 'Polygon', coordinates: [[...live, live[0]]] });
+  if (pts.length >= 2) F({ type: 'LineString', coordinates: kind === 'area' && meas.done ? [...pts, pts[0]] : pts });
+  if (!meas.done && meas.cursor && pts.length) {
+    F({ type: 'LineString', coordinates: [pts[pts.length - 1], meas.cursor] }, { temp: true });
+    if (kind === 'area' && pts.length >= 2) F({ type: 'LineString', coordinates: [meas.cursor, pts[0]] }, { temp: true });
+  }
+  if (kind === 'area') {
+    for (const p of pts) F({ type: 'Point', coordinates: p });
+    if (live.length >= 3) {
+      const c = [live.reduce((s, p) => s + p[0], 0) / live.length, live.reduce((s, p) => s + p[1], 0) / live.length];
+      F({ type: 'Point', coordinates: c }, { label: fmtArea(polyArea(live)), noPt: true });
+    }
+  } else {
+    let acc = 0;
+    pts.forEach((p, i) => { if (i) acc += segLen(pts[i - 1], p); F({ type: 'Point', coordinates: p }, i ? { label: fmtLen(acc) } : {}); });
+  }
+  src.setData({ type: 'FeatureCollection', features: feats });
+  updateMeasureInfo();
+}
+
+function updateMeasureInfo() {
+  const box = $('measure-info'), txt = $('measure-text');
+  const kind = meas.kind || meas.mode, pts = meas.pts, need = MEAS_MIN[kind] || 2;
+  box.hidden = !meas.mode && !(meas.done && pts.length);
+  if (box.hidden) return;
+  const drawing = !!meas.mode && !meas.done;
+  $('btn-meas-undo').hidden = $('btn-meas-done').hidden = !drawing || !pts.length;
+  $('btn-meas-done').disabled = pts.length < need;
+  let t;
+  if (drawing && !pts.length) {
+    t = `${MEAS_LABEL[meas.mode]}: 地図をクリックして点を追加します。` + (meas.mode === 'area' ? '最初の点' : '最後の点') + 'をもう一度クリック（ダブルクリック）するか［完了］で終わります。';
+  } else if (kind === 'area') {
+    const live = drawing && meas.cursor ? [...pts, meas.cursor] : pts;
+    t = live.length >= 3 ? `面積 ${fmtArea(polyArea(live))} / 周囲 ${fmtLen(polyLen([...live, live[0]]))}` : '面積: 3点以上を指定してください';
+  } else {
+    const L = polyLen(pts), cur = drawing && meas.cursor && pts.length ? segLen(pts[pts.length - 1], meas.cursor) : 0;
+    t = `${kind === 'prof' ? '断面図の線' : '距離'} ${fmtLen(L + cur)}` + (pts.length > 2 ? `（${pts.length - 1 + (cur ? 1 : 0)}区間）` : '')
+      + (drawing && pts.length < need ? ' / 2点以上を指定してください' : '');
+  }
+  txt.textContent = t;
+}
+
+function setMeasureMode(m) {
+  if (meas.mode === m) m = null;                  // 同じボタンをもう一度押すと終わる
+  if (!meas.done) { meas.pts = []; meas.cursor = null; meas.kind = m; }   // 描きかけは消す（計測し終えたものは、次に地図をクリックするまで残す）
+  meas.mode = m;
+  for (const b of document.querySelectorAll('#measure-bar [data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === m));
+  $('btn-meas-tool').classList.toggle('on', !!m);   // 計測中は右上のボタンも色を変える（メニューを閉じていても分かるように）
+  if (m) { map.doubleClickZoom.disable(); map.getCanvas().style.cursor = 'crosshair'; }
+  else { map.doubleClickZoom.enable(); map.getCanvas().style.cursor = ''; }
+  renderMeasure();
+}
+function clearMeasure() {
+  meas.pts = []; meas.cursor = null; meas.done = false; meas.kind = meas.mode; meas.prof = null; meas.profGen++;
+  closeProfile();
+  renderMeasure();
+}
+function finishMeasure() {
+  if (meas.pts.length < (MEAS_MIN[meas.kind] || 2)) return;
+  meas.done = true; meas.cursor = null;
+  renderMeasure();
+  if (meas.kind === 'prof') runProfile();
+}
+function undoMeasure() {
+  if (meas.done || !meas.pts.length) return;
+  meas.pts.pop();
+  renderMeasure();
+}
+
+map.on('click', (e) => {
+  if (!meas.mode || exp.drawing) return;
+  const p = [e.lngLat.lng, e.lngLat.lat];
+  if (meas.done || meas.kind !== meas.mode) {            // 前の計測を消して新しく始める
+    meas.pts = []; meas.done = false; meas.kind = meas.mode; meas.prof = null; meas.profGen++; closeProfile();
+  }
+  const pts = meas.pts;
+  if (pts.length) {
+    const near = (q) => { const a = map.project(q); return Math.hypot(a.x - e.point.x, a.y - e.point.y) < 8; };
+    if (meas.kind === 'area' && pts.length >= 3 && near(pts[0])) { finishMeasure(); return; }
+    if (near(pts[pts.length - 1])) { finishMeasure(); return; }   // 最後の点をもう一度（ダブルクリック）で終わる
+  }
+  pts.push(p);
+  renderMeasure();
+});
+let measRaf = 0;
+map.on('mousemove', (e) => {
+  if (!meas.mode || meas.done || !meas.pts.length) return;
+  meas.cursor = [e.lngLat.lng, e.lngLat.lat];
+  if (!measRaf) measRaf = requestAnimationFrame(() => { measRaf = 0; renderMeasure(); });
+});
+map.on('dblclick', (e) => { if (meas.mode) e.preventDefault(); });
+document.addEventListener('keydown', (e) => {
+  if (!meas.mode || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
+  if (e.key === 'Escape') { if (!meas.done && meas.pts.length) { meas.pts = []; meas.cursor = null; renderMeasure(); } else setMeasureMode(null); }
+  else if ((e.key === 'Backspace' || e.key === 'Delete') && !meas.done) { e.preventDefault(); undoMeasure(); }
+  else if (e.key === 'Enter' && !meas.done) finishMeasure();
+});
+for (const b of document.querySelectorAll('#measure-bar [data-mode]')) b.addEventListener('click', () => setMeasureMode(b.dataset.mode));
+$('btn-meas-clear').addEventListener('click', () => { clearMeasure(); if (meas.mode) setMeasureMode(meas.mode); });   // 消して、ツールも終える
+$('btn-meas-undo').addEventListener('click', undoMeasure);
+$('btn-meas-done').addEventListener('click', finishMeasure);
+
+/* ── 断面図 ── */
+const PROF_CREDIT = 'ジオフォレストWebGIS Geo･Forest Co., Ltd.';   // 保存する断面図・CSV に入れる作成元
+const PROF_MAX_SAMPLES = 2000, PROF_MAX_TILES = 600, PROF_WIN = 5;   // 最大傾斜は 5m 区間ごと
+function closeProfile() {
+  $('profile').hidden = true;
+  const h = map.getSource('meas-hover'); if (h) h.setData(EMPTY_FC);
+}
+/** 標高タイルの集まり（"x/y" → タイル）から、経緯度の標高を読む（周りの4画素で内挿。無効な画素があれば近い有効な画素） */
+function elevAt(tiles, z, lon, lat) {
+  const N = 2 ** z * TILE, s = Math.sin(lat * Math.PI / 180);
+  const fx = (lon + 180) / 360 * N - 0.5, fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * N - 0.5;
+  const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+  const pix = (ix, iy) => {
+    const X = mod(ix, N), tX = Math.floor(X / TILE), tY = Math.floor(iy / TILE), t = tiles.get(`${tX}/${tY}`);
+    if (!t) return NaN;
+    const k = (iy - tY * TILE) * TILE + (X - tX * TILE);
+    return t.v[k] ? t.h[k] : NaN;
+  };
+  const c = [[pix(x0, y0), (1 - tx) * (1 - ty)], [pix(x0 + 1, y0), tx * (1 - ty)], [pix(x0, y0 + 1), (1 - tx) * ty], [pix(x0 + 1, y0 + 1), tx * ty]];
+  if (c.every(([v]) => Number.isFinite(v))) return c.reduce((s2, [v, w]) => s2 + v * w, 0);
+  const ok = c.filter(([v]) => Number.isFinite(v)).sort((a, b) => b[1] - a[1]);
+  return ok.length ? ok[0][0] : NaN;
+}
+function tileKeysFor(samples, z) {
+  const N = 2 ** z * TILE, n = 2 ** z, keys = new Set();
+  for (const { lon, lat } of samples) {
+    const s = Math.sin(lat * Math.PI / 180);
+    const fx = (lon + 180) / 360 * N - 0.5, fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * N - 0.5;
+    for (const ix of [Math.floor(fx), Math.floor(fx) + 1]) for (const iy of [Math.floor(fy), Math.floor(fy) + 1]) {
+      keys.add(`${mod(Math.floor(ix / TILE), n)}/${clamp(Math.floor(iy / TILE), 0, n - 1)}`);
+    }
+  }
+  return [...keys];
+}
+async function runProfile() {
+  const gen = ++meas.profGen, pts = meas.pts.slice(), src = state.P.dem, L = polyLen(pts);
+  const panel = $('profile'), stats = $('prof-stats');
+  panel.hidden = false;
+  applyProfileBox();
+  meas.prof = null;
+  $('prof-hover').textContent = '';
+  stats.textContent = '標高を読み込んでいます…';
+  clearProfileCanvas();
+  // 線に沿って一定の間隔で点を取る（間隔は 1m 以上、点の数は最大 PROF_MAX_SAMPLES）
+  const step = Math.max(1, L / PROF_MAX_SAMPLES), samples = [], vtx = [0];
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = segLen(a, b), n = Math.max(1, Math.ceil(l / step));
+    for (let j = i === 1 ? 0 : 1; j <= n; j++) { const t = j / n; samples.push({ d: acc + l * t, lon: a[0] + (b[0] - a[0]) * t, lat: a[1] + (b[1] - a[1]) * t, e: NaN }); }
+    acc += l; vtx.push(acc);
+  }
+  // 読み込むタイルが多すぎる場合は粗いズームにする
+  const zMax = Math.min(17, DEM_SOURCES[src].maxzoom);
+  let z = zMax, keys = tileKeysFor(samples, z);
+  while (keys.length > PROF_MAX_TILES && z > zMax - 3) { z--; keys = tileKeysFor(samples, z); }
+  const tiles = new Map();
+  let done = 0;
+  await Promise.all(keys.map(async (k) => {
+    const [x, y] = k.split('/').map(Number);
+    const t = await fetchDem(src, z, x, y);
+    if (t) tiles.set(k, t);
+    done++;
+    if (gen === meas.profGen && done % 8 === 0) stats.textContent = `標高を読み込んでいます… ${done} / ${keys.length} 枚`;
+  }));
+  if (gen !== meas.profGen) return;                        // 途中で別の線を引いた
+  for (const s of samples) s.e = elevAt(tiles, z, s.lon, s.lat);
+  meas.prof = { samples, vtx, L, z, src, hover: -1 };
+  drawProfile();
+}
+/** 断面図の数値（水平距離・斜距離・最高・最低・高低差・平均勾配・最大傾斜） */
+function profileStats(pr) {
+  const S = pr.samples, ok = S.filter((s) => Number.isFinite(s.e));
+  if (!ok.length) return null;
+  let slopeLen = 0, up = 0, down = 0, maxSlope = 0, gap = false;
+  for (let i = 1; i < S.length; i++) {
+    const dd = S[i].d - S[i - 1].d, de = S[i].e - S[i - 1].e;
+    if (Number.isFinite(de)) slopeLen += Math.hypot(dd, de); else { slopeLen += dd; gap = true; }
+  }
+  // 最大傾斜・累積の上り下り: PROF_WIN m ごとの区間で見る（1m ごとの細かな凹凸を拾いすぎないように）
+  for (let i = 0, j = 0; i < S.length; i++) {
+    while (j < S.length && S[j].d - S[i].d < PROF_WIN) j++;
+    if (j >= S.length) break;
+    if (Number.isFinite(S[i].e) && Number.isFinite(S[j].e)) maxSlope = Math.max(maxSlope, Math.abs(S[j].e - S[i].e) / (S[j].d - S[i].d));
+  }
+  let prev = null;
+  for (const s of S) {
+    if (!Number.isFinite(s.e)) continue;
+    if (prev && s.d - prev.d >= PROF_WIN) { const de = s.e - prev.e; if (de > 0) up += de; else down -= de; prev = s; }
+    if (!prev) prev = s;
+  }
+  const es = ok.map((s) => s.e), hi = Math.max(...es), lo = Math.min(...es), first = ok[0], last = ok[ok.length - 1];
+  const grad = (last.e - first.e) / Math.max(1e-9, last.d - first.d);
+  return { hi, lo, first, last, grad, slopeLen, up, down, maxSlope, gap: gap || ok.length < S.length };
+}
+const deg = (r) => Math.atan(r) * 180 / Math.PI;
+function niceStep(range, count) {
+  const raw = range / Math.max(1, count), p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+function clearProfileCanvas() { const cv = $('profile-canvas'); cv.width = cv.height = 0; cv.style.height = '0px'; }
+/** 断面図を canvas に描く。ctx を渡すと、その上に描く（画像の保存用） */
+function drawProfile(target, reuse) {   // reuse: マウスの印だけを描き直す（大きさを測り直さない）
+  const pr = meas.prof;
+  if (!pr) return;
+  const st = profileStats(pr), cv = target ? target.cv : $('profile-canvas');
+  if (!st) { $('prof-stats').textContent = 'この線に沿った標高データがありません（1m の標高データが整備されていない場所です）。'; clearProfileCanvas(); return; }
+  const ex = $('sel-prof-ex').value, wrap = $('prof-wrap');
+  // 「自動」は枠の中に収めるのでスクロールバーを出さない（出たり消えたりして大きさがぶれないように）
+  if (!target) wrap.style.overflow = ex === 'auto' ? 'hidden' : 'auto';
+  const keep = !target && reuse && pr.view;
+  const W = target ? target.W : keep ? pr.view.W : Math.max(240, Math.floor(wrap.clientWidth));
+  const m = { l: 56, r: 14, t: 12, b: 30 };
+  const pw = W - m.l - m.r, xs = pw / pr.L;
+  let lo = st.lo, hi = st.hi;
+  if (hi - lo < 2) { const c = (hi + lo) / 2; lo = c - 1; hi = c + 1; }
+  let H, ys;
+  const box = $('profile'), fit = box.classList.contains('sized') || box.classList.contains('max');
+  if (ex === 'auto') { H = target ? target.H : keep ? pr.view.H : fit ? Math.max(140, Math.floor(wrap.clientHeight) - 4) : 220; ys = (H - m.t - m.b) / (hi - lo) / 1.1; }
+  else { ys = xs * Number(ex); H = clamp(Math.round((hi - lo) * ys * 1.1) + m.t + m.b, 140, target ? 1200 : 3000); }   // 枠より高い場合は枠の中でスクロール
+  const ph = H - m.t - m.b, mid = (hi + lo) / 2;
+  const X = (d) => m.l + d * xs, Y = (e) => m.t + ph / 2 - (e - mid) * ys;
+  const dpr = target ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  if (!target && !(keep && cv.width === Math.round(W * dpr) && cv.height === Math.round(H * dpr))) {
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = `${W}px`; cv.style.height = `${H}px`;
+  }
+  const ctx = target ? target.ctx : cv.getContext('2d');
+  ctx.save();
+  if (!target) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  ctx.font = '11px "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif'; ctx.textBaseline = 'middle';
+  // 目盛り
+  const eTop = mid + ph / 2 / ys, eBot = mid - ph / 2 / ys;
+  const ys1 = niceStep(eTop - eBot, 5), xs1 = niceStep(pr.L, Math.max(3, Math.floor(pw / 90)));
+  ctx.strokeStyle = '#e4e7e5'; ctx.fillStyle = '#555'; ctx.lineWidth = 1;
+  ctx.textAlign = 'right';
+  for (let e = Math.ceil(eBot / ys1) * ys1; e <= eTop; e += ys1) { const y = Math.round(Y(e)) + 0.5; ctx.beginPath(); ctx.moveTo(m.l, y); ctx.lineTo(W - m.r, y); ctx.stroke(); ctx.fillText(`${Number(e.toFixed(2))}`, m.l - 4, y); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const km = pr.L >= 2000;
+  for (let d = 0; d <= pr.L + 1e-6; d += xs1) { const x = Math.round(X(d)) + 0.5; ctx.beginPath(); ctx.moveTo(x, m.t); ctx.lineTo(x, H - m.b); ctx.stroke(); ctx.fillText(km ? `${Number((d / 1000).toFixed(2))}` : `${Number(d.toFixed(1))}`, x, H - m.b + 4); }
+  ctx.fillText(km ? '距離 (km)' : '距離 (m)', m.l + pw / 2, H - 13);
+  ctx.save(); ctx.translate(12, m.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle'; ctx.fillText('標高 (m)', 0, 0); ctx.restore();
+  // 折れ点の位置
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = '#c9a0b8';
+  for (const d of pr.vtx.slice(1, -1)) { const x = Math.round(X(d)) + 0.5; ctx.beginPath(); ctx.moveTo(x, m.t); ctx.lineTo(x, H - m.b); ctx.stroke(); }
+  ctx.setLineDash([]);
+  // 断面（データのない所は切る）
+  ctx.beginPath(); ctx.rect(m.l, m.t, pw, ph); ctx.clip();
+  const runs = [];
+  let run = [];
+  for (const s of pr.samples) { if (Number.isFinite(s.e)) run.push(s); else if (run.length) { runs.push(run); run = []; } }
+  if (run.length) runs.push(run);
+  for (const r of runs) {
+    ctx.beginPath(); ctx.moveTo(X(r[0].d), H - m.b);
+    for (const s of r) ctx.lineTo(X(s.d), Y(s.e));
+    ctx.lineTo(X(r[r.length - 1].d), H - m.b); ctx.closePath();
+    ctx.fillStyle = 'rgba(160, 120, 80, 0.25)'; ctx.fill();
+    ctx.beginPath(); r.forEach((s, i) => (i ? ctx.lineTo(X(s.d), Y(s.e)) : ctx.moveTo(X(s.d), Y(s.e))));
+    ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 1.6; ctx.stroke();
+  }
+  // マウスの位置
+  if (!target && pr.hover >= 0) {
+    const s = pr.samples[pr.hover], x = X(s.d);
+    ctx.strokeStyle = '#ff6a00'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, m.t); ctx.lineTo(x, H - m.b); ctx.stroke();
+    if (Number.isFinite(s.e)) { ctx.fillStyle = '#ff6a00'; ctx.beginPath(); ctx.arc(x, Y(s.e), 4, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+  ctx.save();
+  if (!target) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.strokeStyle = '#999'; ctx.lineWidth = 1; ctx.strokeRect(m.l + 0.5, m.t + 0.5, pw, ph);
+  ctx.restore();
+  const clipped = ex !== 'auto' && (st.hi - st.lo) * ys * 1.1 > ph + 1;
+  pr.view = { m, xs, W, H };
+  if (!target) $('prof-stats').textContent = profileStatsText(pr, st) + (clipped ? ' / 高さの上限のため、上下が切れています' : '');
+  // 下の数値の行数が変わってグラフの入る高さが変わったら、1回だけ描き直す
+  if (!target && !keep && ex === 'auto' && fit && !drawProfile.again && Math.abs(Math.max(140, Math.floor(wrap.clientHeight) - 4) - H) > 1) {
+    drawProfile.again = true; drawProfile(); drawProfile.again = false;
+  }
+  return H;
+}
+function profileStatsText(pr, st) {
+  return `水平距離 ${fmtLen(pr.L)} / 斜距離 ${fmtLen(st.slopeLen)} / 最高 ${st.hi.toFixed(1)} m / 最低 ${st.lo.toFixed(1)} m / 高低差 ${(st.hi - st.lo).toFixed(1)} m`
+    + ` / 平均勾配 ${(st.grad * 100).toFixed(1)}%（${deg(Math.abs(st.grad)).toFixed(1)}°） / 最大傾斜 ${deg(st.maxSlope).toFixed(1)}°（${PROF_WIN}m 区間）`
+    + ` / 累積 上り ${st.up.toFixed(0)} m・下り ${st.down.toFixed(0)} m`
+    + (st.gap ? ' / 標高データのない区間があります' : '')
+    + ` / 標高: ${DEM_SOURCES[pr.src].name} ZL${pr.z}`;
+}
+$('profile-canvas').addEventListener('mousemove', (e) => {
+  const pr = meas.prof;
+  if (!pr || !pr.view) return;
+  const r = e.currentTarget.getBoundingClientRect(), d = clamp((e.clientX - r.left - pr.view.m.l) / pr.view.xs, 0, pr.L);
+  let a = 0, b = pr.samples.length - 1;
+  while (b - a > 1) { const c = (a + b) >> 1; if (pr.samples[c].d < d) a = c; else b = c; }
+  const i = d - pr.samples[a].d < pr.samples[b].d - d ? a : b;
+  if (i === pr.hover) return;
+  pr.hover = i;
+  drawProfile(null, true);
+  const s = pr.samples[i];
+  // その地点の傾斜（前後 PROF_WIN/2 m）
+  let j0 = i, j1 = i;
+  while (j0 > 0 && s.d - pr.samples[j0].d < PROF_WIN / 2) j0--;
+  while (j1 < pr.samples.length - 1 && pr.samples[j1].d - s.d < PROF_WIN / 2) j1++;
+  const p0 = pr.samples[j0], p1 = pr.samples[j1];
+  const sl = Number.isFinite(p0.e) && Number.isFinite(p1.e) && p1.d > p0.d ? deg(Math.abs(p1.e - p0.e) / (p1.d - p0.d)) : NaN;
+  $('prof-hover').textContent = `距離 ${fmtLen(s.d)} / 標高 ${Number.isFinite(s.e) ? `${s.e.toFixed(1)} m` : 'データなし'}` + (Number.isFinite(sl) ? ` / 傾斜 ${sl.toFixed(1)}°` : '');
+  const h = map.getSource('meas-hover');
+  if (h) h.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } }] });
+});
+$('profile-canvas').addEventListener('mouseleave', () => {
+  const pr = meas.prof;
+  if (pr) { pr.hover = -1; drawProfile(null, true); }
+  $('prof-hover').textContent = '';
+  const h = map.getSource('meas-hover'); if (h) h.setData(EMPTY_FC);
+});
+/* 断面図の枠: 見出しをドラッグで移動、右下の角で大きさを変える。位置と大きさはこのブラウザに保存する */
+const PROF_BOX_KEY = 'gfwebgis_profile_box_v1';
+let profBox = null;                                  // { left, top, width, height }（地図の中の位置 [px]）
+try { const v = JSON.parse(localStorage.getItem(PROF_BOX_KEY) || 'null'); if (v && ['left', 'top', 'width', 'height'].every((k) => Number.isFinite(v[k]))) profBox = v; } catch (e) { /* 保存なし */ }
+let profRaf = 0;
+const redrawProfileSoon = () => { if (!profRaf) profRaf = requestAnimationFrame(() => { profRaf = 0; drawProfile(); }); };
+/** 保存した位置・大きさを、地図の大きさに収めて当てる */
+function applyProfileBox() {
+  const el = $('profile'), mw = $('map').clientWidth, mh = $('map').clientHeight;
+  if (!profBox) { el.classList.remove('sized'); return; }
+  const w = clamp(profBox.width, 280, Math.max(280, mw - 16)), h = clamp(profBox.height, 160, Math.max(160, mh - 16));
+  const l = clamp(profBox.left, 0, Math.max(0, mw - w)), t = clamp(profBox.top, 0, Math.max(0, mh - h));
+  Object.assign(el.style, { left: `${l}px`, top: `${t}px`, width: `${w}px`, height: `${h}px` });
+  el.classList.add('sized');
+}
+function saveProfileBox() { try { localStorage.setItem(PROF_BOX_KEY, JSON.stringify(profBox)); } catch (e) { /* 保存できない環境 */ } }
+/** 今の枠の位置・大きさ（地図の中の座標） */
+function profileRect() {
+  const el = $('profile'), r = el.getBoundingClientRect(), mr = $('map').getBoundingClientRect();
+  return { left: r.left - mr.left, top: r.top - mr.top, width: r.width, height: r.height };
+}
+function profilePointerDrag(handle, onMove) {
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || $('profile').classList.contains('max')) return;
+    if (handle.classList.contains('prof-head') && e.target.closest('button, select, label, input')) return;   // ボタンなどはそのまま
+    e.preventDefault();
+    const start = profileRect(), x0 = e.clientX, y0 = e.clientY;
+    handle.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const mw = $('map').clientWidth, mh = $('map').clientHeight;
+      profBox = onMove(start, ev.clientX - x0, ev.clientY - y0, mw, mh);
+      applyProfileBox();
+      redrawProfileSoon();
+    };
+    const up = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up); if (profBox) saveProfileBox(); };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  });
+}
+profilePointerDrag($('profile').querySelector('.prof-head'), (s0, dx, dy, mw, mh) => ({
+  width: s0.width, height: s0.height,
+  left: clamp(s0.left + dx, 0, Math.max(0, mw - s0.width)), top: clamp(s0.top + dy, 0, Math.max(0, mh - s0.height)),
+}));
+profilePointerDrag($('prof-resize'), (s0, dx, dy, mw, mh) => ({
+  left: s0.left, top: s0.top,
+  width: clamp(s0.width + dx, 280, mw - s0.left), height: clamp(s0.height + dy, 160, mh - s0.top),
+}));
+$('btn-prof-max').addEventListener('click', () => {
+  const el = $('profile'), on = !el.classList.contains('max');
+  el.classList.toggle('max', on);
+  $('btn-prof-max').textContent = on ? '元に戻す' : '大きく';
+  $('btn-prof-max').title = on ? '元の大きさに戻す' : '地図いっぱいに広げる';
+  drawProfile();
+});
+$('sel-prof-ex').addEventListener('change', () => drawProfile());
+$('btn-prof-close').addEventListener('click', closeProfile);
+map.on('resize', () => { if (!$('profile').hidden) { applyProfileBox(); drawProfile(); } });
+const profStamp = () => { const d = new Date(), p = (v) => String(v).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+$('btn-prof-csv').addEventListener('click', () => {
+  const pr = meas.prof;
+  if (!pr) return;
+  const rows = ['距離_m,経度,緯度,標高_m', ...pr.samples.map((s) => `${s.d.toFixed(2)},${s.lon.toFixed(7)},${s.lat.toFixed(7)},${Number.isFinite(s.e) ? s.e.toFixed(2) : ''}`)];
+  rows.push('', `# ${PROF_CREDIT}`, `# 標高: ${DEM_SOURCES[pr.src].credit}`);
+  downloadBlob(new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv' }), `gfwebgis_profile_${profStamp()}.csv`);
+});
+$('btn-prof-png').addEventListener('click', () => {
+  const pr = meas.prof, st = pr && profileStats(pr);
+  if (!st) return;
+  const W = 1200, chartH = $('sel-prof-ex').value === 'auto' ? 420 : undefined;
+  // 先に高さを求めるため、仮の canvas に描く
+  const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = 1200;
+  const H = drawProfile({ cv: tmp, ctx: tmp.getContext('2d'), W, H: chartH });
+  const lines = profileStatsText(pr, st).split(' / '), lineH = 18, foot = 16 + Math.ceil(lines.length / 3) * lineH + lineH * 2 + 8;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H + foot;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  drawProfile({ cv, ctx, W, H: chartH });
+  ctx.fillStyle = '#222'; ctx.font = '13px "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  for (let i = 0; i < lines.length; i += 3) ctx.fillText(lines.slice(i, i + 3).join(' / '), 14, H + 8 + (i / 3) * lineH);
+  ctx.fillStyle = '#666'; ctx.font = '11px "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif';
+  ctx.fillText(PROF_CREDIT, 14, cv.height - lineH * 2 - 2);
+  ctx.fillText(`標高: ${DEM_SOURCES[pr.src].credit}`, 14, cv.height - lineH - 2);
+  cv.toBlob((b) => { if (b) downloadBlob(b, `gfwebgis_profile_${profStamp()}.png`); }, 'image/png');
+  drawProfile();
+});
+
 initGpu();
 
 map.on('load', () => {
@@ -4427,6 +5295,7 @@ map.on('load', () => {
   addCsLayer();
   addShcLayer();
   addRoadLayers();
+  addMeasureLayers();
   addGsioLayers();
   addTerrainSource();
   ui.updateColors();
